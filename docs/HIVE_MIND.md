@@ -633,14 +633,14 @@ The deck's tags come from `PARTY_DECK_TAGS` and the review tags from
 - [x] The sort's public view is the same for any two rounds with the same
       distinct answers, and carries no names, counts or save order.
 - [x] The deck loads, and a bad deck is refused.
-- [ ] No snapshot before the sorting phase carries another player's answer;
+- [x] No snapshot before the sorting phase carries another player's answer;
       none before the reveal carries a name or a count against an answer.
-- [ ] The clock closes early when every online player is done, and never
+- [x] The clock closes early when every online player is done, and never
       waits on a player who is away.
-- [ ] Answers saved before the close count; anything arriving after is
+- [x] Answers saved before the close count; anything arriving after is
       refused.
-- [ ] The phone and the shared screen work with three players and with
+- [x] The phone and the shared screen work with three players and with
       thirty.
-- [ ] Every stage reads correctly with animation off.
-- [ ] The guard test: nothing Hive Mind uses can send mail (PARTY_GAMES.md
+- [x] Every stage reads correctly with animation off.
+- [x] The guard test: nothing Hive Mind uses can send mail (PARTY_GAMES.md
       §2.2).
