@@ -5,7 +5,18 @@ says where the build stopped, what is left in order, and how to know you are
 done. The game's rules are in [SHORT_FUSE.md](SHORT_FUSE.md); this file is
 only about finishing the build.
 
-Branch: `feature/party-game-specs`. State as of 18 December 2026.
+Branch: `feature/short-fuse`. State as of 18 December 2026.
+
+- `feature/short-fuse` was cut from `feature/party-game-specs`, which holds the
+  specs, the shared base, the dictionary and the finished Read the Room. The
+  unfinished Short Fuse files listed below exist only on `feature/short-fuse`.
+- Open your pull request against `main` if `feature/party-game-specs` has
+  merged by then; if not, open it against `feature/party-game-specs`. This
+  repo merges with merge commits, so either way the pull request shows only
+  your work.
+- To pick up later changes, merge `main` (or `feature/party-game-specs`) into
+  your branch. Don't rebase a branch that is already pushed, and never
+  force-push.
 
 Short Fuse is the only real-time game of the three: several bombs go round a
 ring of players at once, each burning a hidden random fuse. That makes it the
@@ -67,10 +78,10 @@ hardest to finish, and the one whose security rule matters most:
 
 ## 3. Rules while you work
 
-- `git pull --rebase` before you start; work on the branch above; small
-  commits. **No "Co-Authored-By" trailers or "Generated with" lines in
-  commits or PRs, and no mention of Claude or AI anywhere in code or docs:
-  the owner's standing rule.**
+- `git pull --rebase origin feature/short-fuse` before you start; work on the branch above; small
+  commits. **No co-author trailers, "Generated with" footers or tool
+  credits in commits, pull requests, code or docs: the owner's standing
+  rule.**
 - Don't edit Bullshit Quiz, Guess Who or The Relay files, or `toon.css`.
   Keep any change to the shared base additive, and keep
   `tests/test_partyserver.py` passing.

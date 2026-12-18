@@ -17,6 +17,14 @@ parallel, and how to resume. The game rules live in the specs, not here:
 
 Branch: `feature/party-game-specs`. Started 18 December 2026.
 
+Branches:
+
+| Branch | Holds | State |
+| --- | --- | --- |
+| `feature/party-game-specs` | Specs, dictionary, settings, shared base, Read the Room, the handoffs | Finished; pull request into `main` |
+| `feature/hive-mind` | The above plus the unfinished Hive Mind room, server and screens | Lane E; see [HANDOFF_HIVE_MIND.md](HANDOFF_HIVE_MIND.md) |
+| `feature/short-fuse` | The above plus the unfinished Short Fuse room, server and tests | Lane G; see [HANDOFF_SHORT_FUSE.md](HANDOFF_SHORT_FUSE.md) |
+
 ## Status board
 
 Update a row the moment its state changes. "Done" means its own tests pass
@@ -50,8 +58,8 @@ each other's way:
   add). Integration commits.
 - **Tests:** `.venv/bin/python -m pytest -q <your test files>`. Run only your
   own; the full suite runs once, at integration.
-- **No Claude, Claude Code or AI-generation mentions** anywhere in code, docs,
-  comments or data.
+- **No co-author trailers or tool credits** anywhere in commits, pull
+  requests, code, docs, comments or data.
 - Match the house style: read `backend/bsroom.py`, `backend/bsquiz.py` and
   `frontend/bullshit-common.js` before writing, and write like them
   (docstrings that say *why*, small pure functions, config from
