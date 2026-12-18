@@ -23,7 +23,7 @@ and its notes below are written.
 | A. Shared base | 1 | `backend/partyseats.py`, `backend/partybank.py`, `backend/partyserver.py`, `frontend/party-common.js`, `frontend/party.css`, `tests/test_party*.py` | In progress |
 | B. Hive Mind rules | 1 | `backend/hmrules.py`, `backend/data/hivemind_deck.json`, `tests/test_hmrules.py`, the body of `docs/HIVE_MIND.md` | In progress |
 | C. Read the Room rules | 1 | `backend/rrrules.py`, `backend/data/readroom_deck.json`, `tests/test_rrrules.py` | Done |
-| D. Short Fuse words and rules | 1 | `backend/sfwords.py`, `backend/sfrules.py`, `backend/data/words/blocked.txt`, `tests/test_sfwords.py`, `tests/test_sfrules.py` | In progress |
+| D. Short Fuse words and rules | 1 | `backend/sfwords.py`, `backend/sfrules.py`, `backend/data/words/blocked.txt`, `tests/test_sfwords.py`, `tests/test_sfrules.py` | Done |
 | E. Hive Mind room, server, screens | 2 | `backend/hmroom.py`, `backend/hmserver.py`, `backend/hmroster.py` (only if needed), `frontend/hivemind*.{html,js,css}`, `tests/test_hmroom.py`, `tests/test_hmserver.py` | Waiting for A and B |
 | F. Read the Room room, server, screens | 2 | `backend/rrroom.py`, `backend/rrserver.py`, `backend/rrroster.py` (only if needed), `frontend/readroom*.{html,js,css}`, `tests/test_rrroom.py`, `tests/test_rrserver.py` | Waiting for A and C |
 | G. Short Fuse room, server, screens | 2 | `backend/sfroom.py`, `backend/sfserver.py`, `backend/sfroster.py` (only if needed), `frontend/shortfuse*.{html,js,css}`, `tests/test_sfroom.py`, `tests/test_sfserver.py` | Waiting for A and D |
@@ -131,7 +131,60 @@ rather than half-points (§10.2).
 
 ### D. Short Fuse words and rules
 
-*(pending)*
+Done 18 December 2026. `.venv/bin/python -m pytest -q tests/test_sfwords.py
+tests/test_sfrules.py`: 95 passed in 1.6 s.
+
+**Files:** `backend/sfwords.py`, `backend/sfrules.py`,
+`backend/data/words/blocked.txt` (393 words), the blocked.txt section of
+`backend/data/words/README.md`, `tests/test_sfwords.py`,
+`tests/test_sfrules.py`.
+
+**The block list.** Part 1 (275 words) is adapted from LDNOOBW's English list,
+CC BY 4.0, Shutterstock 2012-2020, with the licence checked in its own
+repository and the attribution at the top of the file. Part 2 (118 words) was
+written here: the plural and verb forms ENABLE has, and a few slurs the list
+lacks. It blocks some ordinary words (escort, eunuch, suck, snatch, rectum);
+**the owner may want to prune those.**
+
+**The prompt index.** `load()` takes about 0.6 s and about 3 MB; call it at
+startup. 3,356 prompts (457 two-letter, 2,899 three-letter) in thirds: easy
+1,118 (396 to 33,889 answers each), medium 1,119 (135 to 395), hard 1,119 (50
+to 135).
+
+**API the room calls:**
+
+- `sfwords`: `load()`, `normalise(text)` (store played words in this form),
+  `check(word, prompt, used) -> code | None` (`used` is a set or a dict of
+  word to player), `refusal_text(code, prompt="", player="")`,
+  `deal(mix, rng, avoid=())` (pass every prompt on a bomb now, this bomb's
+  old one included), `example(prompt, used, rng)`, and the server-only
+  `solutions(prompt)`, `tier_of(prompt)`, `letter_weights()`.
+- `sfrules`, time: `RoundClock` (`start`, `elapsed`, `pause`, `resume`).
+  Every fuse is stored as the round-clock time it goes off, so one pause
+  freezes every fuse and the stage together. `stage_at(elapsed) -> Stage(index,
+  name, starts, fuse, mix)`; `light(at, stage, rng) -> goes_off`;
+  `on_arrival(goes_off, at)` (the minimum hold: call it on every pass and on
+  New letters); `gone_off(goes_off, at)` (check before the word:
+  at-the-moment is too late); `relight_at(boom_at)`.
+- `sfrules`, the ring (a list of player ids; clockwise is rising index):
+  `bomb_count`, `should_relight`, `starting_seats`, `next_free_seat(...) ->
+  int | None`, `pass_seat(...)` (stays with the holder if nobody is free),
+  `is_final`, `everyone_away`, `gone_too_long`.
+- `sfrules`, players: `lose_heart`, `gain_heart`, `is_out`; `Spark(letters,
+  lit)`, `deal_spark`, `light_spark`, `play_spark(card, word, lives, rng) ->
+  SparkPlay(card, lives, completed)`.
+- `sfrules`, scoring: `round_points(out_at, bets=None)` where `out_at` maps
+  each player to the tick they went out (None for the survivor; equal values
+  are the same tick), `round_winners`, `night_winners`, `bet_problem`;
+  `badges(plays)` from `Play(player, word, held)`; `Bucket` and
+  `take(bucket, now)` for the rate limit.
+
+**Spec changes** (SHORT_FUSE.md): every example word checked out against the
+dictionary. Added: BARB ties with ARBS, CARB, DARB and GARB as the shortest
+answer to ARB (§6.3); the rate limiter (§5.1); the block list's source
+(§5.2); how pause works (§6.4); the real tier sizes (§7); a new Spark card
+starts unlit (§8); the badge tie rule (§10); a word arriving at the exact
+moment is too late (§17); `SF_STAGE_NAMES` in §16.
 
 **Where seats and prompts live.** `partyseats.py` and `partybank.py` (lane
 A) hold seats and player prompts for all three games, so a game needs no

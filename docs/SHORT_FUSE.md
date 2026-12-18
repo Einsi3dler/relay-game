@@ -146,6 +146,8 @@ A refusal costs nothing but time, and says why:
 
 At most `SF_TRIES_PER_SECOND` (5) tries a second per player are checked.
 Extras are dropped, which is invisible to a person typing and stops a script.
+It is a token bucket: a burst of up to five tries at once, refilling at five
+a second.
 
 ### 5.2 The dictionary
 
@@ -154,8 +156,14 @@ Extras are dropped, which is invisible to a person typing and stops a script.
   came from and its licence.
 - **A block list**, `backend/data/words/blocked.txt`: slurs and the like. They
   are refused, and never become prompts or appear on screen as an example.
-- Loaded once at startup by `backend/sfwords.py` into a set, along with the
-  prompt index (§7). Neither is ever sent to a client.
+  It is the English list of LDNOOBW (CC BY 4.0, Shutterstock) cut to single
+  words, plus the plurals and other forms of those words that ENABLE
+  carries, since every form is a separate word here (§5.1). Source, licence
+  and changes are in `backend/data/words/README.md`. Matching is exact: a
+  blocked word inside a longer word blocks nothing.
+- Both are loaded once by `backend/wordlist.py`. `sfwords.load()` builds the
+  prompt index (§7) at startup, in about half a second. Neither is ever sent
+  to a client.
 
 ENABLE is North American, but it already carries many British spellings
 (*colour*, *harbour* and *yoghurt* are all in it). Whether to add a British
@@ -195,8 +203,11 @@ The stage's name is printed on the shared screen as well as shown by colour.
 1. The holder loses a heart. The burst **BOOM** lands on their seat, and their
    phone flashes and buzzes.
 2. Their letters are shown with a word that would have worked: the shortest
-   word containing them that nobody has played this round, ties broken at
-   random. "ARB: you could have played BARB."
+   word containing them that nobody has played this round and that §5.1
+   would accept (so never the letters alone, and never a blocked word), ties
+   broken at random. "ARB: you could have played BARB." (BARB is one of five
+   four-letter answers, with ARBS, CARB, DARB and GARB; ARB itself is a word,
+   but not longer than its letters.)
 3. If that took their last heart, they are out (§9).
 4. After `SF_BOOM_SECONDS` (2), the bomb is lit again, with a new fuse and new
    letters, for the next free player clockwise from the seat where it went
@@ -207,6 +218,11 @@ The stage's name is printed on the shared screen as well as shown by colour.
 **Pause** freezes every fuse, the stage clock and all input. The server keeps
 each fuse's remaining time. **Resume** starts them again from where they
 stopped.
+
+How: every fuse is kept as the moment it goes off on the **round clock**
+(`sfrules.RoundClock`), which counts play time and stops while paused. So
+Pause stops one clock and every fuse and the stage stop with it, and Resume
+restarts it from exactly the time it stopped at, to the last bit.
 
 ## 7. Prompts
 
@@ -220,6 +236,20 @@ into thirds: the most common third is **easy** (`ER`, `ING`, `AN`), the middle
 **medium**, the rarest **hard**. Cutting by rank, not by fixed counts, keeps
 the tiers right whatever word list is loaded.
 
+A word counts once for a prompt however often the letters appear in it, and
+blocked words count for nothing. A candidate that is itself a blocked word is
+dropped whatever its count (four three-letter ones would otherwise qualify).
+With ENABLE and the block list that leaves 3,356 prompts, 457 of two letters
+and 2,899 of three:
+
+| Tier | Prompts | Answers each |
+| --- | --- | --- |
+| easy | 1,118 | 33,889 down to 396 |
+| medium | 1,119 | 395 down to 135 |
+| hard | 1,119 | 135 down to 50 |
+
+Ties in count are ranked alphabetically, so the cut is the same everywhere.
+
 **Dealing.** Every new holder gets new letters, drawn from the stage's mix
 (§6.2). The same prompt never shows on two bombs at once.
 
@@ -231,7 +261,9 @@ the tiers right whatever word list is loaded.
   (`SF_SPARK_SIZE`), dealt in proportion to how often letters occur in the
   dictionary, never J, Q, X or Z (`SF_SPARK_EXCLUDE`). Every letter of the card
   that appears in a word you play lights up. Light all eight and you earn a
-  heart, up to the maximum, and a new card.
+  heart, up to the maximum, and a new card. The new card starts unlit: the
+  word that finished the old one lights nothing on it. At the maximum you
+  still get the new card.
 - The card is public: the shared screen shows each player's progress ("6/8")
   beside their hearts, and the phone shows the card itself. It gives the
   word you choose a second reason: a long word can light half your card.
@@ -265,8 +297,9 @@ Totals add across the night's rounds. The highest total wins; a tie gives
 joint winners.
 
 **Badges** at the end of each round, for the reveal and worth no points:
-**LONGEST WORD**, **QUICKEST** (the fastest good word after a bomb arrived)
-and **MOST DEFUSED**.
+**LONGEST WORD**, **QUICKEST** (the fastest good word after a bomb arrived,
+or after the host's New letters) and **MOST DEFUSED**. A tie goes to whoever
+got there first, so each badge has one name.
 
 ## 11. Live typing
 
@@ -422,6 +455,7 @@ SF_STAGES = (                  # (starts at second, fuse range in s, letters mix
     (90,  (10, 22), {"easy": 0.5, "medium": 0.5}),
     (180, (6, 14),  {"medium": 0.5, "hard": 0.5}),
 )
+SF_STAGE_NAMES = ("Slow burn", "Burning", "SHORT FUSE")
 SF_MIN_HOLD_SECONDS = 4
 SF_BOOM_SECONDS = 2
 SF_PROMPT_LENGTHS = (2, 3)
@@ -442,7 +476,8 @@ SF_CODE_LENGTH = 4
 
 - **Two holders play the same word at once.** The server takes them in the
   order they arrive. The second is refused: "Ama already played that".
-- **A word arrives after the fuse ran out**, even by a hair: too late. The
+- **A word arrives after the fuse ran out**, even by a hair, or at the very
+  moment it runs out: too late. The
   server's clock is the only clock. A fuse is random anyway, so a few
   milliseconds of network decide nothing that luck had not already.
 - **A holder's phone drops.** The fuse keeps burning. Dropping the connection
