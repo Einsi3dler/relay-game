@@ -22,7 +22,7 @@ Branches:
 | Branch | Holds | State |
 | --- | --- | --- |
 | `feature/party-game-specs` | Specs, dictionary, settings, shared base, Read the Room, the handoffs | Finished; pull request into `main` |
-| `feature/hive-mind` | The above plus the unfinished Hive Mind room, server and screens | Lane E; see [HANDOFF_HIVE_MIND.md](HANDOFF_HIVE_MIND.md) |
+| `feature/hive-mind` | The above plus the finished Hive Mind room, server, screens, tests and wiring | Lane E; Merged into `main` |
 | `feature/short-fuse` | The above plus the finished Short Fuse room, server, screens, tests and wiring | Lane G; Done, pull request into `main` |
 
 ## Status board
@@ -37,10 +37,10 @@ and its notes below are written.
 | B. Hive Mind rules | 1 | `backend/hmrules.py`, `backend/data/hivemind_deck.json`, `tests/test_hmrules.py`, the body of `docs/HIVE_MIND.md` | Done |
 | C. Read the Room rules | 1 | `backend/rrrules.py`, `backend/data/readroom_deck.json`, `tests/test_rrrules.py` | Done |
 | D. Short Fuse words and rules | 1 | `backend/sfwords.py`, `backend/sfrules.py`, `backend/data/words/blocked.txt`, `tests/test_sfwords.py`, `tests/test_sfrules.py` | Done |
-| E. Hive Mind room, server, screens | 2 | `backend/hmroom.py`, `backend/hmserver.py`, `backend/hmroster.py` (only if needed), `frontend/hivemind*.{html,js,css}`, `tests/test_hmroom.py`, `tests/test_hmserver.py` | Paused and handed off: [HANDOFF_HIVE_MIND.md](HANDOFF_HIVE_MIND.md) |
+| E. Hive Mind room, server, screens | 2 | `backend/hmroom.py`, `backend/hmserver.py`, `backend/hmroster.py` (only if needed), `frontend/hivemind*.{html,js,css}`, `tests/test_hmroom.py`, `tests/test_hmserver.py`, `tests/test_hm_snapshot_leaks.py` | Done, wired in, played end to end and checked in browser |
 | F. Read the Room room, server, screens | 2 | `backend/rrroom.py`, `backend/rrserver.py`, `backend/rrroster.py` (only if needed), `frontend/readroom*.{html,js,css}`, `tests/test_rrroom.py`, `tests/test_rrserver.py` | Done, wired in, played end to end |
 | G. Short Fuse room, server, screens | 2 | `backend/sfroom.py`, `backend/sfserver.py`, `backend/sfroster.py` (only if needed), `frontend/shortfuse*.{html,js,css}`, `tests/test_sfroom.py`, `tests/test_sfserver.py`, `tests/test_sf_snapshot_leaks.py` | Done, wired in, played end to end and checked in browser |
-| Integration | 3 | `backend/main.py` (one `include_router` per game), `frontend/hub.html` and `frontend/site.css` (the cards), the full test run, the smoke run, commits | Not started |
+| Integration | 3 | `backend/main.py` (one `include_router` per game), `frontend/hub.html` and `frontend/site.css` (the cards), the full test run, the smoke run, commits | Done |
 
 ## Rules for parallel work
 
@@ -332,6 +332,37 @@ Started 18 December 2026, evening. All three stopped on a usage limit before
 writing any files, and were resumed at 22:31 (Sydney) from where they
 stopped. If this file still says In progress for any of them and no notes
 follow, check which of its files exist and run its tests before carrying on.
+
+### E. Hive Mind room, server, screens
+
+Done 18 December 2026. Its tests: `.venv/bin/python -m pytest -q
+tests/test_hmroom.py tests/test_hmserver.py tests/test_hm_snapshot_leaks.py`,
+104 passed (201 with `tests/test_hmrules.py`).
+
+**Files:** `backend/hmroom.py` (`HiveRoom`, `reveal_times`),
+`backend/hmserver.py` (`store`, `bank`, `server`, `router`, `clean_prompt`,
+`tonight`), `frontend/hivemind.html`, `hivemindhost.html`,
+`hivemind-common.js` (`window.Hive`, inline SVG hexagons, honeycomb meter and
+staged reveal), `hivemind.js`, `hivemindhost.js`, `hivemind.css`, and the
+three test files.
+
+**Flow:** lobby → start → prompt (with Skip from spares) → answering (autosave
+with identical-text save-time preservation, early close when every online
+player is Done, waiting fallback if fewer than `HM_MIN_PLAYERS` are online) →
+sorting (distinct spellings only, no counts/names/saved flags; merge, split,
+strike, unstrike, undo) → reveal (staged combs with hive pause, totals updated
+once) → next → final (standings and joint winners). Leak tests compare two
+rooms differing in secret data before sorting and in counts/authors/save order
+during sorting, and caught deliberate leaks in both phases.
+
+**Integration & verification:** `backend/main.py` imports `hmserver`, starts
+and stops `hmserver.server` in its lifespan and includes `hmserver.router`;
+`frontend/hub.html` adds the orange Hive Mind card and meta description.
+Replayed real snapshots through both pages, played a 3-round game end to end
+through the real FastAPI app, and verified every stage (host desktop and
+390px phone width, including reduced motion) in headless Chromium with zero
+console errors and zero horizontal overflow. Full suite passed: 2,756 passed,
+3 skipped.
 
 ### F. Read the Room room, server, screens
 

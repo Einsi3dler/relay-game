@@ -1,0 +1,774 @@
+/* HIVE MIND — what the game adds to toon.css and party.css.
+ *
+ * Loaded after both. Only adds: every class here is `hm-`, and a toon
+ * component is never restyled on its own, only placed or given a token
+ * variant (docs/PARTY_GAMES.md §3.1). Outlines, shadows and corners come
+ * from --bs-line, --bs-shadow(-sm) and --bs-radius; colours from the toon
+ * tokens only (tests/test_hmserver.py refuses a literal colour).
+ *
+ * The signature is the honeycomb (docs/HIVE_MIND.md §10): inline SVG
+ * hexagons with a 4px ink stroke and an offset ink shadow behind them,
+ * never clip-path. On the lock-in meter each cell is hollow until saved,
+ * half-filled with an ink level line once saved, and filled yellow with a
+ * tick once Done. At the reveal, lone answers scatter first, then groups
+ * stack into combs, and the hive lands last with the burst.
+ *
+ * Motion uses the toon keyframes only. Every reveal step stays on screen
+ * once landed (and draws still on redraw with `.is-still`), so with
+ * animation off (toon.css, prefers-reduced-motion) the final frame says
+ * everything.
+ */
+
+/* ------------------------------------------------------ screen readers -- */
+
+.hm-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* -------------------------------------------------- stickers & headers -- */
+
+.hm-final {
+  background: var(--bs-pink);
+  color: var(--bs-paper);
+  -webkit-text-stroke: 1px var(--bs-ink);
+  transform: rotate(-4deg);
+}
+
+.hm-online {
+  color: var(--bs-paper);
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+.hm-lobbyhead {
+  margin: 0 0 16px;
+  text-align: center;
+}
+
+.hm-headline {
+  margin: 14px 0 0;
+  font-size: clamp(2rem, 6vw, 3rem);
+  overflow-wrap: anywhere;
+}
+
+.hm-btn--quiet { background: var(--bs-paper); }
+
+/* --------------------------------------------------------- prompt card -- */
+
+.hm-promptcard { margin: 14px 0 18px; }
+
+.hm-promptcard__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.hm-promptcard__top .bs-label { margin: 0; }
+
+.hm-prompt {
+  margin: 0;
+  font-family: var(--bs-display);
+  font-size: clamp(1.5rem, 6vw, 2rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------- player lobby (prompts) -- */
+
+.hm-prompts { margin-top: 18px; }
+.hm-prompts__note { margin: 0 0 14px; font-size: 0.95rem; }
+
+.hm-slot {
+  display: grid;
+  gap: 8px;
+  padding-top: 16px;
+  margin-top: 16px;
+  border-top: 3px dashed var(--bs-ink);
+}
+
+.hm-slot:first-child {
+  padding-top: 0;
+  margin-top: 0;
+  border-top: 0;
+}
+
+.hm-slot__label {
+  font-size: 0.85rem;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.hm-promptfield {
+  font-size: 1.25rem;
+  resize: none;
+}
+
+.hm-slot__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hm-slot__status {
+  margin-right: auto;
+  font-size: 0.9rem;
+  font-weight: 900;
+  opacity: 0.75;
+}
+
+/* --------------------------------------------------- answering (phone) -- */
+
+.hm-answer { margin-top: 14px; }
+
+.hm-answer__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hm-answer__field {
+  flex: 1;
+  min-width: 0;
+}
+
+.hm-saved {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 50%;
+  background: var(--bs-green);
+  box-shadow: var(--bs-shadow-sm);
+  font-family: var(--bs-display);
+  font-size: 1.35rem;
+  line-height: 1;
+  animation: bs-boing 0.35s cubic-bezier(.2, 1.8, .4, 1) both;
+}
+
+.hm-answer__hint {
+  margin: 10px 0 0;
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+/* ------------------------------------------- hexagons & the honeycomb -- */
+
+.hm-hex {
+  display: block;
+  width: 60px;
+  height: auto;
+  overflow: visible;
+}
+
+.bs--host .hm-hex { width: 68px; }
+
+.hm-hex__shadow { fill: var(--bs-ink); }
+.hm-hex__fill { fill: var(--bs-paper); }
+
+.hm-hex__line {
+  fill: none;
+  stroke: var(--bs-ink);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+.hm-hex__honey { fill: var(--bs-yellow); }
+
+.hm-hex__level {
+  stroke: var(--bs-ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.hm-hex__tick {
+  fill: none;
+  stroke: var(--bs-ink);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hm-hex--empty .hm-hex__fill { fill: var(--bs-paper); }
+.hm-hex--half .hm-hex__fill { fill: var(--bs-paper); }
+.hm-hex--full .hm-hex__fill { fill: var(--bs-yellow); }
+.hm-hex--lone .hm-hex__fill { fill: var(--bs-cyan); }
+.hm-hex--group .hm-hex__fill { fill: var(--bs-orange); }
+.hm-hex--hive .hm-hex__fill { fill: var(--bs-yellow); }
+
+.hm-meter { margin-top: 20px; }
+
+.hm-comb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hm-honeycomb { gap: 10px 8px; }
+.hm-scatter { gap: 16px 12px; }
+
+.hm-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 82px;
+  text-align: center;
+}
+
+.hm-scatter .hm-cell {
+  width: auto;
+  min-width: 96px;
+  max-width: 152px;
+}
+
+.hm-cell.is-away { opacity: 0.55; }
+
+/* Your own cell, raised with the toon small shadow (HIVE_MIND.md §10.1). */
+.hm-cell.is-you {
+  position: relative;
+  top: -6px;
+  padding: 6px 6px 5px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 14px;
+  background: var(--bs-yellow);
+  box-shadow: var(--bs-shadow-sm);
+}
+
+.hm-group.is-hive .hm-cell.is-you { background: var(--bs-paper); }
+
+.hm-cell__text {
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 10px;
+  background: var(--bs-paper);
+  box-shadow: var(--bs-shadow-sm);
+  font-family: var(--bs-display);
+  font-size: 0.95rem;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.hm-cell__name {
+  max-width: 100%;
+  font-size: 0.85rem;
+  font-weight: 900;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.hm-cell__typed {
+  max-width: 100%;
+  font-size: 0.78rem;
+  font-weight: 800;
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}
+
+.hm-legend {
+  margin: 14px 0 0;
+  font-size: 0.85rem;
+  opacity: 0.8;
+  text-align: center;
+}
+
+/* ---------------------------------------------- sorting (phone & host) -- */
+
+.hm-mychip { margin-top: 18px; }
+
+.hm-mychip__text {
+  margin: 0;
+  font-family: var(--bs-display);
+  font-size: 1.7rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.hm-mychip__on {
+  margin: 14px 0 8px;
+  font-size: 0.85rem;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.hm-mychip__why {
+  margin: 12px 0 0;
+  font-size: 0.95rem;
+}
+
+.hm-suggest { margin: 16px 0; }
+
+.hm-suggest__list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hm-suggest__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 14px;
+  background: var(--bs-yellow);
+}
+
+.hm-suggest__pair {
+  font-family: var(--bs-display);
+  font-size: 1.2rem;
+  overflow-wrap: anywhere;
+}
+
+.hm-pickbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: var(--bs-line);
+  border-radius: 16px;
+  background: var(--bs-yellow);
+  box-shadow: var(--bs-shadow-sm);
+  animation: bs-pop 0.25s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+
+.hm-pickbar__text {
+  margin: 0;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.hm-pickbar__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hm-board {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hm-chip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border: var(--bs-line);
+  border-radius: 16px;
+  background: var(--bs-paper);
+  box-shadow: var(--bs-shadow-sm);
+  transition: transform 0.12s ease;
+}
+
+.hm-chip--mine { display: inline-flex; }
+.hm-chip.is-marked { background: var(--bs-orange); }
+
+.hm-chip.is-picked {
+  background: var(--bs-yellow);
+  box-shadow: 0 0 0 4px var(--bs-paper), 6px 6px 0 4px var(--bs-ink);
+  transform: rotate(-2deg) scale(1.03);
+}
+
+.hm-chip.is-struck {
+  opacity: 0.58;
+  background: color-mix(in srgb, var(--bs-ink) 14%, var(--bs-paper));
+}
+
+.hm-chip.is-struck .hm-chip__label {
+  text-decoration: line-through;
+  text-decoration-thickness: 3px;
+}
+
+.hm-chip__pick {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hm-chip__pick:focus-visible { outline: 4px solid var(--bs-yellow); outline-offset: 4px; }
+
+.hm-chip__label {
+  font-family: var(--bs-display);
+  font-size: 1.35rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.hm-chip__struck {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 2px solid var(--bs-ink);
+  border-radius: 999px;
+  background: var(--bs-pink);
+  color: var(--bs-paper);
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.hm-chip__look {
+  padding: 3px 8px;
+  background: var(--bs-yellow);
+  font-size: 0.8rem;
+  transform: rotate(2deg);
+}
+
+.hm-chip__spellings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hm-spelling {
+  padding: 4px 10px;
+  border: 2px solid var(--bs-ink);
+  border-radius: 999px;
+  background: var(--bs-paper);
+  color: var(--bs-ink);
+  font-family: var(--bs-body);
+  font-size: 0.85rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.hm-spelling:not(.hm-spelling--still)::after { content: " ×"; opacity: 0.7; }
+.hm-spelling:not(.hm-spelling--still):hover { background: var(--bs-cyan); }
+.hm-spelling:focus-visible { outline: 3px solid var(--bs-yellow); outline-offset: 2px; }
+.hm-spelling--still { display: inline-block; cursor: default; }
+
+/* ---------------------------------------------------------- the reveal -- */
+
+.hm-reveal {
+  display: grid;
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.hm-step {
+  display: grid;
+  gap: 14px;
+  animation: bs-pop 0.4s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+
+.hm-step.is-still,
+.hm-step.is-still .hm-burst { animation: none; }
+
+.hm-step--hive { margin-top: 6px; }
+.hm-burst { width: min(300px, 84vw); }
+
+.hm-burst--long span {
+  font-size: clamp(1.15rem, 5.5vw, 1.6rem);
+  max-width: 72%;
+}
+
+.hm-hiveline { margin-top: 0; }
+
+.hm-group {
+  padding: 16px;
+  border: var(--bs-line);
+  border-radius: var(--bs-radius);
+  background: var(--bs-paper);
+  box-shadow: var(--bs-shadow);
+}
+
+.hm-group.is-hive { background: var(--bs-orange); }
+.hm-group--lone { background: var(--bs-paper); }
+
+.hm-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.hm-group__label {
+  background: var(--bs-yellow);
+  text-transform: none;
+  transform: rotate(-2deg);
+  overflow-wrap: anywhere;
+}
+
+.hm-group.is-hive .hm-group__label { background: var(--bs-paper); }
+
+.hm-group__tag {
+  padding: 3px 9px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 999px;
+  background: var(--bs-yellow);
+  font-family: var(--bs-display);
+  font-size: 0.9rem;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.hm-group__count {
+  font-size: 0.95rem;
+  font-weight: 900;
+}
+
+.hm-group__pts {
+  margin-left: auto;
+  font-family: var(--bs-display);
+  font-size: 1.3rem;
+}
+
+.hm-struck { margin-top: 18px; }
+
+.hm-struck__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hm-struck__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bs-ink) 8%, var(--bs-paper));
+}
+
+.hm-struck__text {
+  font-family: var(--bs-display);
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.hm-struck__who {
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+.hm-struck__pts {
+  margin-left: auto;
+  font-family: var(--bs-display);
+  font-size: 1.15rem;
+}
+
+/* ------------------------------------------------------------ the host -- */
+
+.hm-rounds {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 20px;
+}
+
+.hm-rounds__row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.hm-rounds__num {
+  min-width: 3ch;
+  font-family: var(--bs-display);
+  font-size: clamp(2.6rem, 12vw, 3.4rem);
+  line-height: 1;
+  text-align: center;
+}
+
+.hm-rounds__step {
+  min-width: 52px;
+  background: var(--bs-paper);
+}
+
+.hm-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0 0 20px;
+}
+
+.hm-toggle__text { min-width: 0; }
+
+.hm-toggle__btn {
+  flex: none;
+  min-width: 84px;
+  padding: 10px 16px;
+  border: var(--bs-line);
+  border-radius: 999px;
+  background: var(--bs-paper);
+  box-shadow: var(--bs-shadow-sm);
+  color: var(--bs-ink);
+  font-family: var(--bs-display);
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.hm-toggle__btn[aria-pressed="true"] { background: var(--bs-pink); }
+.hm-toggle__btn:focus-visible { outline: 4px solid var(--bs-yellow); outline-offset: 3px; }
+
+.hm-hostrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.hm-hostrow .bs-btn { margin-top: 0; }
+
+/* The host's review of the prompt bank. */
+.hm-review { margin-top: 18px; }
+.hm-review__count { font-weight: 900; }
+
+.hm-review__filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.hm-review__filter input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--bs-ink);
+}
+
+.hm-review__add { margin: 6px 0 16px; }
+.hm-review__addhead { margin-bottom: 10px; font-weight: 900; cursor: pointer; }
+.hm-review__list { display: grid; gap: 16px; }
+
+.hm-review__item {
+  padding: 16px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 16px;
+  background: var(--bs-paper);
+  animation: bs-pop 0.3s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+
+.hm-review__item.is-todo { border-style: dashed; }
+
+.hm-review__source {
+  display: inline-block;
+  margin-bottom: 6px;
+  font-size: 0.8rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.hm-review__q {
+  margin: 0;
+  font-family: var(--bs-display);
+  font-size: 1.3rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.hm-review__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.hm-tagbtn {
+  padding: 8px 14px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 999px;
+  background: var(--bs-paper);
+  box-shadow: var(--bs-shadow-sm);
+  color: var(--bs-ink);
+  font-family: var(--bs-body);
+  font-size: 0.95rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.hm-tagbtn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--bs-ink); }
+.hm-tagbtn:focus-visible { outline: 3px solid var(--bs-yellow); outline-offset: 2px; }
+.hm-tagbtn[aria-pressed="true"] { transform: rotate(-2deg); }
+.hm-tagbtn[aria-pressed="true"]::before { content: "✓ "; }
+.hm-tagbtn--fascinating[aria-pressed="true"] { background: var(--bs-green); }
+.hm-tagbtn--mid[aria-pressed="true"] { background: var(--bs-cyan); }
+.hm-tagbtn--bland[aria-pressed="true"] { background: var(--bs-yellow); }
+.hm-tagbtn--out[aria-pressed="true"] { background: var(--bs-pink); }
+
+.hm-review__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+  margin-top: 14px;
+}
+
+.hm-review__edited {
+  font-size: 0.85rem;
+  font-weight: 900;
+  opacity: 0.75;
+}
+
+.hm-review__actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.hm-review__form { display: grid; gap: 8px; }
+.hm-review__form .bs-label { margin: 6px 0 0; }
+.hm-review__field { width: 100%; font-size: 1.15rem; resize: vertical; }
+
+/* ----------------------------------------------------- reduced motion -- */
+
+/* toon.css already stops every animation and transition; these are the
+   tilts that would otherwise read as motion frozen halfway. */
+@media (prefers-reduced-motion: reduce) {
+  .hm-chip.is-picked,
+  .hm-tagbtn[aria-pressed="true"] { transform: none; }
+}
