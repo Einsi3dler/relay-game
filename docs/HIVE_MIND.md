@@ -1,6 +1,6 @@
 # Hive Mind — Game Definition and Handoff
 
-Version: 0.2, scoring settled by the owner (§0)  
+Version: 0.3, rules built (`backend/hmrules.py`); scoring settled by the owner (§0)  
 Date: 18 December 2026  
 Purpose: give a builder the complete game: rules, scoring, what each screen
 shows, what each viewer may know, and the numbers to start from.
@@ -18,9 +18,9 @@ later in the document disagree, this section wins.**
 | --- | --- |
 | How many answers each | **One answer per prompt.** The Queen and the Lone Wolf rounds of the first draft are gone: the scoring below already rewards a unique answer. |
 | What scores | **Uniqueness.** An answer nobody else wrote is worth `HM_UNIQUE_POINTS` (10). Every other player in your group takes `HM_SHARE_PENALTY` (2) off, for each of you: two of you score 8 each, three score 6, then 4, 2, and 0 from six players up. |
-| The hive | **The most common answer also scores by the original rule**: one point per player in its group, *on top of* its uniqueness points. Only a group of two or more can be the hive; groups tied for biggest are all the hive. (Read as "in addition"; if the owner meant "instead", it is one line in `hmrules.score_round`.) |
+| The hive | **The most common answer also scores by the original rule**: one point per player in its group, *on top of* its uniqueness points. Only a group of two or more can be the hive; groups tied for biggest are all the hive. Confirmed by the owner: in addition, not instead. |
 | The final round | **Counts double** (`HM_FINAL_MULTIPLIER`), as drafted. |
-| Matching | **Fuzzy matching groups answers on its own**, typos included. Two different real words are never merged automatically (`beer` and `bear`); those are suggested to the host instead. §5.2 |
+| Matching | **Fuzzy matching groups answers on its own**, typos included. Two different real words are never merged automatically (`beer` and `bear`); near spellings of one word (`yoghurt` and `yogurt`) are suggested to the host instead. §5.2 |
 | Spelling | **A basic dictionary is part of matching** (ENABLE, through `backend/wordlist.py`): it tells a typo from a real word, picks the spelling a group is shown under, and marks answers it does not know. |
 | Right and wrong | **The host decides**, the easy way: **every answer counts unless the host strikes it.** The sort screen marks answers worth a look (a word the dictionary does not know) so the host checks those, not all twenty. Proper nouns are not in the dictionary, so a mark means "look", never "wrong". |
 
@@ -48,18 +48,21 @@ every name next to every answer.
 
 ## 0.1 Running a session
 
-Where things live: rules `backend/hmrules.py`, room `backend/hmroom.py`, seats
-and prompts `backend/hmroster.py`, routes `backend/hmserver.py`, screens
-`frontend/hivemind*.{html,js,css}`, the deck `backend/data/hivemind_deck.json`.
+Where things live: rules `backend/hmrules.py` and the deck
+`backend/data/hivemind_deck.json` (both built, with `tests/test_hmrules.py`);
+room `backend/hmroom.py`, routes `backend/hmserver.py`, screens
+`frontend/hivemind*.{html,js,css}`. Seats and the prompt bank come from the
+shared party modules (`backend/partyseats.py`, `backend/partybank.py`;
+PARTY_GAMES.md §2).
 
 1. Set `RELAY_HIVEMIND_HOST_KEY` and open `/hivemindhost`. Set **Rounds
-   tonight** (default 10) and **Spicy prompts** on or off. The lobby shows the
+   tonight** (default 12) and **Spicy prompts** on or off. The lobby shows the
    join code and link with a Copy button.
 2. Share the link in the group chat. Players sign in, join with the code, and
    may write up to two prompts of their own.
 3. Open **Review the prompts** (folded; the players' prompts are in it, so
    not while screen-sharing). Tag each one, or leave the built-in ones at Mid
-   ground. **Edit** tidies wording. Flip any round between Herd and Lone Wolf.
+   ground. **Edit** tidies wording.
 4. **Start the game** (at least three players). It draws tonight's prompts
    and freezes the seats.
 5. Each round, the host presses: **Open answers** (once they have read the
@@ -68,156 +71,243 @@ and prompts `backend/hmroster.py`, routes `backend/hmserver.py`, screens
    clock, and **Skip** a prompt before opening it.
 6. The sort (§8) happens on the host page, in front of everyone.
 
-A round runs about two minutes: 45 seconds of answers, up to a minute of
-sorting, and a reveal of about 20 seconds. Ten rounds fill 20 to 25 minutes.
+A round runs about a minute and a half: 30 seconds of answers, up to a minute
+of sorting, and a reveal of about 15 seconds. Twelve rounds fill about 20
+minutes.
 
 ## 1. Read this first
 
-Hive Mind is the game where agreeing is the point. Everyone answers the same
-prompt at the same time, and the score is how many people you thought like.
-It has no right answers, nothing to look up, and no way to be bad at it, and
-the laugh is the reveal: the eleven people who all said "milk", and the one
-who said "a sense of regret".
+Hive Mind is a game about guessing how the room thinks. Everyone answers the
+same prompt at the same time, one answer each. An answer nobody else wrote
+scores best. The answer most people wrote, the hive, scores a point per head
+on top. The middle pays least.
+
+It has no right answers, nothing to look up and no way to be bad at it. The
+laugh is the reveal: the seven people who all said "milk", and the one who
+said "a sense of regret".
 
 ## 2. The concept
 
-A prompt goes up: "Name something you find in a fridge." Every player has 45
-seconds to write three answers on their phone. Nobody sees anybody else's.
+A prompt goes up: "Name something you find in a fridge." Every player has 30
+seconds to write one answer on their phone. Nobody sees anybody else's.
 
-When the clock runs out, the room's answers go on the shared screen, with no
-names and no counts. The host merges the ones that are the same answer ("Coke"
-and "Coca-Cola"), and the room argues about it out loud.
+When the clock runs out, the server groups the answers that are the same:
+`Milk`, `milk.` and `MILK`, and the typo `mlik`. The room's answers go on the
+shared screen, each once, with no names and no counts. The host checks the
+ones marked as worth a look, strikes the nonsense and merges anything the
+server missed, and the room argues about it out loud.
 
-Then the reveal. Answers are stacked into combs, one cell per person who wrote
-them, smallest first, and the biggest comb lands last: **THE HIVE SAYS: MILK**.
-You score one point for every person in each of your answers' combs, and your
-Queen counts twice.
+Then the reveal. Answers stack into combs, one cell per player who wrote
+them. The lone answers land first, then the groups from the smallest up, and
+the biggest comb lands last: **THE HIVE SAYS: MILK**.
 
-Every fourth round is a **Lone Wolf** round, and the rule turns over: one
-answer each, and it only scores if nobody else thought of it.
+So every round is a bet. Go somewhere nobody else will and score 10. Go where
+everybody will, and the hive pays one per head, which with a dozen players
+can beat 10. Anywhere in between scores less.
 
 ## 3. Game length and player count
 
 - At least three players (`HM_MIN_PLAYERS`); designed for 8 to 30
-  (`HM_MAX_PLAYERS`). More players make bigger combs, which is the point.
-- The host sets the number of rounds, **R** (`HM_ROUNDS_DEFAULT` 10, at most
-  `HM_ROUNDS_MAX` 30).
-- Rounds whose number is a multiple of `HM_LONE_WOLF_EVERY` (4) are Lone Wolf
-  rounds, except the last, which is always a normal round and counts double.
-  So a 10-round game has Lone Wolf at rounds 4 and 8.
+  (`HM_MAX_PLAYERS`). More players make a bigger hive, which is the point.
+- The host sets the number of rounds, **R** (`HM_ROUNDS_DEFAULT` 12, at most
+  `HM_ROUNDS_MAX` 40).
+- The last round counts double (`HM_FINAL_MULTIPLIER`). Every other round
+  is the same.
 
 ## 4. Prompts
 
 A prompt names a category with many fair answers: "Name something you find in
-a fridge", "Name a famous Nigerian musician", "Name something people lose at
-parties". A good prompt has a few obvious answers and a long tail.
+a fridge", "Name a famous singer", "Name an excuse for being late". A good
+prompt has a few obvious answers and a long tail. The obvious ones make the
+hive; the tail is where the 10s are.
 
 Prompts about the group work best of all: "Name something Tunde says every
 game night". Those come from the players (PARTY_GAMES.md §2.6).
 
-At most `HM_PROMPT_MAX` (100) characters. The built-in deck carries about 150
-prompts, each tagged `family` or `spicy`.
+A prompt is at most `HM_PROMPT_MAX` (100) characters
+(`hmrules.prompt_problem`). The built-in deck,
+`backend/data/hivemind_deck.json`, holds 151 prompts in the form
+`{"text": "...", "tag": "family"}`: 129 tagged `family` and 22 `spicy`. Spicy
+ones are cheeky, never explicit ("Name a bad place to fall asleep"). None
+assumes a country. `hmrules.load_deck()` reads it and refuses a bad file: an
+unknown tag, a prompt too long, or the same prompt twice.
 
 ## 5. Answers
 
-### 5.1 Writing them
+### 5.1 Writing it
 
-- Up to three answers in a normal round, exactly one in a Lone Wolf round.
-  Fewer is allowed; an empty field scores nothing.
-- Each answer at most `HM_ANSWER_MAX` (40) characters.
-- **Answers save as you type them**: on Enter, on leaving the field, and
+- One answer per prompt. No answer scores nothing.
+- At most `HM_ANSWER_MAX` (40) characters, with at least one letter or digit
+  in it (`hmrules.answer_problem`). It is kept as typed, with the ends trimmed
+  and runs of spaces made one (`hmrules.tidy`).
+- **The answer saves as you type it**: on Enter, on leaving the field, and
   after a short pause in typing. There is no submit. Whatever the server holds
   when the clock runs out is what counts.
 - **Done** tells the room you are finished. When every player who is online is
   done, the clock closes at once; nobody waits for time that nobody needs.
-- Two of your own answers that would be grouped together (§5.2) are refused:
-  "You already said that."
 
 ### 5.2 What counts as the same answer
 
-The server makes each answer's **normal form**:
+All of this is in `backend/hmrules.py`, and it runs on its own when the clock
+closes. The host only fixes what it gets wrong (§8).
+
+**The normal form.** The server makes each answer's spelling:
 
 1. Unicode NFKD, with the combining marks dropped (`jalapeño` → `jalapeno`).
 2. Case-folded.
 3. `&` becomes ` and `.
-4. Every character that is not a letter or a digit becomes a space.
+4. Every character that is not a letter or a digit becomes a space
+   (`Pepperoni!` → `pepperoni`).
 5. Runs of spaces collapse; the ends are trimmed.
-6. A leading `a`, `an` or `the` is dropped, if words follow it.
+6. A leading `a`, `an` or `the` is dropped, if words follow it (`the Beatles`
+   → `beatles`; `The` on its own stays `the`).
 
-An answer's **keys** are its normal form plus the singulars of its last word:
-drop a final `s` (not after another `s`), drop a final `es` (after `s`, `x`,
-`z`, `ch` or `sh`), and turn a final `ies` into `y` (if the word is longer than
-four letters). `Mushrooms` has the keys `mushrooms` and `mushroom`; `boxes` has
-`boxes`, `box` and `boxe`.
+**Keys.** An answer's keys are its normal form plus the singulars of its last
+word: drop a final `s` (not after another `s`), drop a final `es` (after `s`,
+`x`, `z`, `ch` or `sh`), and turn a final `ies` into `y` (in a word longer
+than four letters). Nothing shorter than two characters is a key.
 
-Answers that share any key are **grouped automatically**. This sometimes
-over-groups ("news" and "new"), so the host can split any group.
+| Answer | Keys |
+| --- | --- |
+| `mushrooms` | `mushrooms`, `mushroom` |
+| `cheeses` | `cheeses`, `cheese`, `chees` |
+| `boxes` | `boxes`, `box`, `boxe` |
+| `glasses` | `glasses`, `glasse`, `glass` |
+| `berries` | `berries`, `berrie`, `berry` |
 
-Answers whose normal forms are one edit apart (an insertion, deletion,
-substitution or swap of neighbours), both at least `HM_FUZZY_MIN_LENGTH` (5)
-characters long, are **suggested** to the host as a merge but never merged on
-their own: `yoghurt` and `yogurt` are the same, `beer` and `bear` are not.
+The wrong guesses (`boxe`, `chees`) do no harm unless somebody wrote one. A
+key's **letters-only form** is the key with its spaces taken out
+(`ice cream` → `icecream`).
+
+**Real answers.** An answer is **real** when every word in its normal form is
+in the dictionary (`wordlist.is_word`: ENABLE, less the blocked words). Two
+more kinds of word count as known:
+
+- A number on its own (`1984`, `24`). A number is never a misspelling, so
+  `1984` and `1985` are two real answers and are never merged.
+- A single letter (`plan b`, `vitamin c`, and the `s` that `mother's` leaves).
+
+A word that mixes letters and digits (`7up`, `b52`) is not known, so it is
+marked, like the brand names it usually is.
+
+**The automatic grouping.** It works on the distinct spellings, in
+alphabetical order, in two steps.
+
+1. **The same answer, written differently.** Spellings that share a
+   letters-only key are always one answer: `Mushrooms` and `mushroom`,
+   `ice cream` and `icecream`, `glass` and `glasses`. This sometimes
+   over-groups (`news` and `new`); the host splits those.
+2. **Typos.** Two spellings are a typo apart when their keys are within the
+   allowed Damerau-Levenshtein distance (an insertion, a deletion, a
+   substitution or a swap of neighbours each count one). The shorter answer's
+   letters-only length sets the allowance: none below `HM_FUZZY_MIN_LENGTH`
+   (4) letters, one below `HM_FUZZY_LONG_LENGTH` (8), two from there. The
+   numbers in them must also be the same. So `mushrom` joins `mushroom` and
+   `burna boi` joins `burna boy`, but `cat` and `cot` stay apart, and so do
+   `iphone 15` and `iphone 16`.
+
+   **Two different real words are never merged on their own**, however close:
+   `beer` and `bear`, `plane` and `planet`, `yoghurt` and `yogurt`.
+
+Typo merges go closest pair first, ties alphabetically, and two groups join
+only when *every* pair across them is a typo apart and not two real words.
+This is the **chain guard**. Without it, `planr` could pull `plane` and
+`plant` into one group, or a run of drifting typos could chain different names
+together. The price is that a spelling two typos from one member of a group
+stays out of it: of `wizkid`, `wizkd` and `whizkid`, the first and last join,
+and `wizkd` is suggested instead.
+
+The grouping sees only the set of distinct spellings. It comes out the same
+whatever order the answers arrived in and however many people wrote each.
+
+**Suggestions.** Near pairs the grouping did not merge are offered to the host
+as a one-tap merge: "yoghurt + yogurt? **Merge**". A wrong one sits on the
+shared screen, so they are kept conservative:
+
+- One edit apart, the way two spellings of one word are: a letter in or out
+  inside the word (`yoghurt`/`yogurt`, `colour`/`color`), or two neighbours
+  swapped (`theatre`/`theater`).
+- Never a changed letter (`plant`/`plane`, `night`/`light`), and never letters
+  added at an end (`plane`/`planet`, `range`/`orange`). That is how different
+  words neighbour each other.
+- The shorter at least `HM_SUGGEST_MIN_LENGTH` (5) letters, so `beer` and
+  `bear` are neither merged nor suggested.
+- The same numbers in both.
+- Never a merge that would put two real words together that are not a
+  suggestion themselves.
+
+A suggestion can still be wrong (`dairy`/`diary`). It is only an offer, and
+the host can ignore it.
+
+**Marks.** A group where no spelling is real is marked **worth a look**. A
+mark means "check this one", never "wrong": names are not in the dictionary
+(`Burna Boy`, `halloumi`), and a real word can still be a joke (`Coke` as a
+dairy product carries no mark). Every answer counts unless the host strikes
+it.
 
 Everything else ("Coke" and "Coca-Cola", "the Queen" and "Elizabeth II") is
 the host's call in the sort (§8).
 
 ### 5.3 Group size
 
-A group's **size** is the number of **players** with an answer in it, not the
-number of answers. If two of one player's answers end up in the same group
-after a manual merge, they count once (§12).
+A group's **size** is the number of players with an answer in it. With one
+answer each, that is the number of answers.
 
 A **struck** answer (nonsense, or a joke the host will not allow) is in no
-group and scores nothing.
+group. It scores nothing and cannot make a group the hive.
 
-## 6. The Queen
+## 6. The hive
 
-In a normal round, each player may crown one of their answers as their
-**Queen**. Its points count twice (`HM_QUEEN_MULTIPLIER`).
+The **hive** is the biggest group of the round, if it has at least two
+players. Groups tied for biggest are all the hive: "THE HIVE IS SPLIT". A
+round where nobody shares an answer has no hive.
 
-The crown is the round's one real decision. A lone answer is worth nothing
-crowned or not, so the Queen goes on the answer you are surest the room
-shares, and a crown on the wrong one shows at the reveal.
-
-The Queen can move until the clock closes. A player who crowns nothing just
-scores their answers once. Lone Wolf rounds have no Queen.
+The hive is the other half of the bet. Uniqueness pays 10 and falls by 2 for
+every player who joins you, down to nothing at six. The hive pays one point
+per head on top, so the biggest group always scores at least its size: a
+hive of seven scores 7 each, more than a group of three. A pair can be the
+hive too, when nobody shares more: 8 + 2 = 10, the same as a lone answer.
 
 ## 7. Scoring
 
-### 7.1 A normal round (Herd)
+### 7.1 A round
 
-For each of a player's answers, with `s` the size of its group:
-
-```text
-answer points = s    if s ≥ 2
-              = 0    if s = 1, or the answer is struck
-
-Queen answer  = 2 × its answer points
-
-round score   = the sum over the player's answers
-```
-
-You count yourself: an answer two people wrote is worth 2 to each of them.
-
-### 7.2 A Lone Wolf round
-
-One answer each. With `n` the number of players who answered this round:
+For each player, with `s` the size of their answer's group (§0):
 
 ```text
-round score = n    if nobody else's answer is in your group, and it is not struck
-            = 0    otherwise
+unique = max(0, HM_UNIQUE_POINTS − HM_SHARE_PENALTY × (s − 1))
+hive   = s if the group is the hive, else 0
+points = (unique + hive) × HM_FINAL_MULTIPLIER   in the final round
+       = unique + hive                           in every other round
 ```
 
-Worth `n` because a herd round in a big room pays a lot: with 20 players a
-unique answer is worth 20, about what a good herd round earns. The host's
-strike matters most here, because "asdfgh" is unique too.
+A struck answer, or no answer, scores 0. You count yourself: an answer two
+people wrote is in a group of 2.
 
-### 7.3 The final round
+| `s` | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 10 | 20 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Not the hive | 10 | 8 | 6 | 4 | 2 | 0 | 0 | 0 | 0 |
+| The hive | | 10 | 9 | 8 | 7 | 6 | 7 | 10 | 20 |
 
-The last round is always a normal round, and every score in it is multiplied
-by `HM_FINAL_MULTIPLIER` (2), after the Queen. The prompt screen says so.
+`hmrules.score_round` gives every player their points, the two parts
+(`unique` and `hive`, before the multiplier), the multiplier, the size of
+their group, whether their answer was struck, and a line for the phone:
 
-### 7.4 Totals
+```text
+Pepperoni, 3 of you: 6 + 3 for the hive = 9
+Mushrooms, 2 of you: 8
+jalapeño, nobody else: 10
+Apple, 3 of you: (6 + 3 for the hive) × 2 = 18
+asdfgh: struck, 0
+No answer: 0
+```
+
+### 7.2 The final round
+
+The last round counts double: every score in it, the hive's points included,
+is multiplied by `HM_FINAL_MULTIPLIER` (2). The prompt screen says so.
+
+### 7.3 Totals
 
 Round scores add to a running total. Nothing is ever deducted. After the last
 round the highest total wins; a tie gives joint winners.
@@ -228,7 +318,7 @@ The room's phases:
 
 ```text
 lobby      players join and may write prompts; the host reviews and starts
-prompt     the round's prompt and kind are up; nothing can be typed yet
+prompt     the round's prompt is up; nothing can be typed yet
 answering  the clock runs; answers save as they are typed
 sorting    answers are in; the host merges, splits and strikes
 reveal     the combs, the scores; the reveal plays itself
@@ -236,46 +326,70 @@ final      no rounds left: the standings and the winner(s)
 waiting    fewer than three players online; the host retries
 ```
 
-1. **Prompt.** The host sees the prompt and the round's kind (a sticker:
-   HERD, LONE WOLF, or FINAL ×2) and reads it out. **Skip** draws the next
-   prompt instead. **Open answers** starts the clock.
-2. **Answering.** `HM_ANSWER_SECONDS` (45). Answers save as typed. The clock
+1. **Prompt.** The host sees the prompt, with a FINAL ×2 sticker in the last
+   round, and reads it out. **Skip** draws the next prompt instead. **Open
+   answers** starts the clock.
+2. **Answering.** `HM_ANSWER_SECONDS` (30). Answers save as typed. The clock
    closes early when every online player is done. **+15 s** and **Close now**
    for the host.
-3. **Sorting.** The server has grouped what it can (§5.2). The shared screen
-   shows **each distinct answer once, alphabetically, with no counts and no
-   names**, plus the suggested merges at the top. The host:
-   - **Merges** two chips by tapping one, then the other.
-   - **Splits** a merged chip back into the answers it was made of.
-   - **Strikes** a chip, or unstrikes it.
-   - **Undo** takes back the last sort action, as many times as they like.
+3. **Sorting.** The room builds a `hmrules.Sort` from the answers
+   (`Sort.of`), which has already grouped what it can (§5.2). The shared
+   screen shows `Sort.public()`: **each chip once, alphabetically, with its
+   spellings, its mark and whether it is struck, and no counts and no
+   names**, with the open suggestions at the top. The host:
+   - **Merges** two chips by tapping one, then the other, or taps **Merge** on
+     a suggestion.
+   - **Splits** a chip: takes one spelling out of it, or breaks it into all
+     its spellings.
+   - **Strikes** a chip, or unstrikes it. A struck chip cannot be merged until
+     it is unstruck, and the parts of a struck chip that is split stay struck.
+   - **Undo** takes back the last sort action, as many times as they like,
+     back to the server's own grouping.
 
-   Showing no counts is what keeps the reveal a reveal: the room can see that
-   somebody wrote "a sense of regret", but not how many people wrote "milk".
-4. **Reveal.** The host presses **Reveal**. It plays by itself: first the lone
-   answers, all at once, with their names, as a scatter of single cells; then
-   each group of two or more, smallest first, one every
-   `HM_REVEAL_STEP_SECONDS` (1.2 s); then a two-second pause and the biggest,
-   with the burst. Groups tied for biggest land together. In a Lone Wolf round
-   the order turns over: the big groups first (scoring nothing), the lone
-   wolves last.
-5. **Scores.** Each phone shows its own line (§10.1); the shared screen shows
+   A move that does not apply (merging a chip with itself, splitting a chip
+   with one spelling) is refused with a reason (`hmrules.SortRefused`) and
+   changes nothing.
+
+   The sort is built from the distinct spellings only, never the players. A
+   chip's id is its alphabetically first spelling. Its label is its first real
+   spelling, or failing that its first spelling. Its spellings are shown as
+   normal forms (`jalapeno`; the reveal shows `jalapeño`). None of that
+   depends on who wrote what, how many did, or in what order. That is what
+   keeps the reveal a reveal: the room can see that somebody wrote "a sense
+   of regret", but not how many people wrote "milk".
+4. **Reveal.** The host presses **Reveal**, and the room scores the sort as
+   it stands (`hmrules.score_round`). The reveal plays by itself, in the order
+   of `RoundResult.steps`: first every lone answer at once, with their names,
+   as a scatter of single cells; then each other group, smallest first, one
+   every `HM_REVEAL_STEP_SECONDS` (1.2 s); then a two-second pause and the
+   hive, with the burst. Groups of the same size go alphabetically. Groups
+   tied for the hive land together. Struck answers are in no comb.
+5. **Scores.** Each phone shows its own line (§7.1); the shared screen shows
    the leaderboard. The host presses **Next round**.
+
+At the reveal a group is labelled with its most common real spelling, or
+failing that its most common spelling, shown the way it was most often typed.
+Every tie goes to the answer saved first (`hmrules.reveal_label`). So
+`mushrom`, `mushrom`, `mushroom` shows as `mushroom`, and `Pepperoni`,
+`pepperoni` shows as `Pepperoni` if that was saved first.
 
 ## 9. Visibility
 
 | Phase | Everyone sees | Only you see | Nobody sees |
 | --- | --- | --- | --- |
-| prompt | the prompt, its kind, the round number, the leaderboard | | |
-| answering | who has saved an answer and who is done (cells on the meter) | your own answers and your Queen | anybody else's answers |
-| sorting | each distinct answer once, merged and struck as the host rules | which answers are yours | who wrote what, how many wrote it, any Queen |
-| reveal | everything: every group, every name, every Queen, every score | | |
+| prompt | the prompt, the round number, the leaderboard | | |
+| answering | who has saved an answer and who is done (cells on the meter) | your own answer | anybody else's answer |
+| sorting | each distinct spelling once, grouped, struck and marked as the host rules, and the suggestions | which chip holds your answer | who wrote what, how many wrote it |
+| reveal | everything: every group, every name, every score | | |
 
-The server never sends another player's answers before the sorting phase.
-In the sorting phase it sends the distinct answers with no counts, no names
-and no Queens. The order is alphabetical, so the order of the list does not
-reveal the order in which answers were written. The snapshot-leak test checks
-all of it.
+The server never sends another player's answer before the sorting phase. In
+the sorting phase it sends `Sort.public()` and nothing else about the
+answers. Two rooms with the same distinct answers get exactly the same sort
+screen, whoever wrote them and however many times; `tests/test_hmrules.py`
+checks that. The spellings are shown as normal forms because the typed form
+could give a count away: a player who typed `Pepperoni` and sees `pepperoni`
+on the screen would know somebody else wrote it too. The room's
+snapshot-leak test checks the rest.
 
 ## 10. Screens
 
@@ -288,10 +402,10 @@ Everything is drawn from toon components (PARTY_GAMES.md §3). The header is
 | --- | --- |
 | Sign in, join | Exactly as Bullshit Quiz. |
 | Lobby | Burst: **YOU'RE IN!** A `.bs-card` with up to two prompt fields ("Name something…" as the placeholder) and the line "Optional. The host picks the best; nobody sees who wrote them." A sticker with how many players are in. |
-| Prompt | The prompt in a `.bs-card--prompt`, the kind sticker, and "Get ready…". |
-| Answering | The prompt card, the clock (`.bs-clock--talk`), three `.bs-field` rows each with a crown toggle (`.hm-crown`, a sticker reading QUEEN when on, so not by colour alone), a small tick when saved, and **Done**. A refused answer shows its reason in `.bs-error` under the field. |
-| Sorting | "The host is sorting." Your own answers as chips, so you can shout when one of yours is being merged wrongly. |
-| Reveal | The combs as they land, with your cells raised (`.is-you`, the toon small shadow). Then your line in a `.bs-card--line`: the delta big, the parts under it: "pepperoni 5 × 2 (Queen) + mushroom 3 + olives 0". |
+| Prompt | The prompt in a `.bs-card--prompt`, a FINAL ×2 sticker in the last round, and "Get ready…". |
+| Answering | The prompt card, the clock (`.bs-clock--talk`), one `.bs-field` with a small tick when it is saved, and **Done**. A refused answer shows its reason in `.bs-error` under the field. |
+| Sorting | "The host is sorting." Your own answer as a chip, so you can shout when it is merged or struck wrongly. |
+| Reveal | The combs as they land, with your cell raised (`.is-you`, the toon small shadow). Then your line in a `.bs-card--line`: the points big, the breakdown under them ("Pepperoni, 3 of you: 6 + 3 for the hive = 9"). |
 | Final | The leaderboard, and the burst for the winner(s). |
 
 ### 10.2 The shared screen (host page)
@@ -299,10 +413,10 @@ Everything is drawn from toon components (PARTY_GAMES.md §3). The header is
 | Stage | What is on it |
 | --- | --- |
 | Lobby | The join card (`.bs-joincard`: code, link, Copy), the roster chips, **Rounds tonight**, **Spicy prompts**, the folded review, **Start the game**. |
-| Prompt | The prompt as the title, the kind sticker, **Skip** and **Open answers**. |
+| Prompt | The prompt as the title, the FINAL ×2 sticker in the last round, **Skip** and **Open answers**. |
 | Answering | The prompt, the big clock (`.bs-clock--big`), and **the honeycomb meter**: one hexagon per player with their name. It is hollow until they save an answer, half-filled once they have, and filled yellow with a tick when they press Done. **+15 s**, **Close now**. |
-| Sorting | The answer chips in a wrap, the suggestions row ("yoghurt + yogurt? **Merge**"), and **Undo** and **Reveal**. A merged chip shows its spellings stacked; a struck one is crossed out and faded. |
-| Reveal | Lone answers as a scatter of single cells, then the combs: a row of hexagons per group, one per player with their name, its label in a sticker. The biggest lands with the burst **THE HIVE SAYS: MILK**. Then the leaderboard and **Next round**. |
+| Sorting | The suggestions row ("yoghurt + yogurt? **Merge**"), the chips in a wrap, **Undo** and **Reveal**. A merged chip shows its spellings stacked, each one tappable to split it out. A struck chip is crossed out and faded. A marked chip carries a "Worth a look" sticker, so the mark is not colour alone. |
+| Reveal | Lone answers as a scatter of single cells, then the combs: a row of hexagons per group, one per player with their name, its label in a sticker. The hive lands with the burst **THE HIVE SAYS: MILK**, or **THE HIVE IS SPLIT** when groups tie. Then the leaderboard and **Next round**. |
 | Final | The standings, the burst, **New game night**. |
 
 **Drawing the hexagons.** Draw them as inline SVG with a 4px `--bs-ink`
@@ -312,111 +426,159 @@ hexagon would stop looking like toon.
 
 ## 11. Worked examples
 
-### Example A: a normal round
+Each one is a test in `tests/test_hmrules.py`, with these exact numbers.
 
-Six players, prompt "Name a pizza topping". The Queen is marked ♛.
+### Example A: a round
 
-| Player | Answers |
+Six players, prompt "Name a pizza topping".
+
+| Player | Answer |
 | --- | --- |
-| Ama | Pepperoni ♛, mushroom, olives |
-| Ben | pepperoni ♛, extra cheese, pineapple |
-| Chi | Mushrooms, pepperoni, ham ♛ |
-| Dee | Pineapple ♛, anchovies, PEPPERONI |
-| Eli | Pepperoni!, sausage ♛, mushroom |
-| Fay | ham ♛, pineapple, jalapeño |
+| Ama | Pepperoni |
+| Ben | pepperoni |
+| Chi | PEPPERONI! |
+| Dee | Mushrooms |
+| Eli | mushrom |
+| Fay | jalapeño |
 
-The server groups them on its own: `Pepperoni`, `pepperoni`, `PEPPERONI` and
-`Pepperoni!` share the normal form `pepperoni`; `Mushrooms` joins `mushroom`
-through its singular key. Nothing needs the host.
+The server groups them on its own. The three pepperonis share the normal form
+`pepperoni`. `mushrom` is not a real word and is one typo from `mushroom`, a
+key of `Mushrooms`, so it joins. Nothing needs the host.
 
-| Group | Size | Who |
-| --- | --- | --- |
-| pepperoni | 5 | Ama, Ben, Chi, Dee, Eli |
-| mushroom | 3 | Ama, Chi, Eli |
-| pineapple | 3 | Ben, Dee, Fay |
-| ham | 2 | Chi, Fay |
-| olives, extra cheese, anchovies, sausage, jalapeno | 1 each | |
+| Group | Size | Who | Points each |
+| --- | --- | --- | --- |
+| Pepperoni (the hive) | 3 | Ama, Ben, Chi | 6 + 3 = 9 |
+| Mushrooms | 2 | Dee, Eli | 8 |
+| jalapeño | 1 | Fay | 10 |
+
+Fay went where nobody else did, and wins the round. The reveal lands
+jalapeño, then Mushrooms, then the burst: THE HIVE SAYS: PEPPERONI. The
+mushroom group is labelled "Mushrooms" because that is its only real
+spelling.
+
+### Example B: a big hive, and a strike
+
+Twelve players, prompt "Name something you find in a fridge".
+
+| Answers | Who |
+| --- | --- |
+| Milk, milk, MILK, milk., Milk!, milk, milk | Ama, Ben, Chi, Dee, Eli, Fay, Gus |
+| butter, Butter, buter | Hal, Ife, Jo |
+| a sense of regret | Kai |
+| asdfgh | Lu |
+
+`asdfgh` is not a word, so its chip is marked worth a look. The host looks,
+and strikes it.
 
 ```text
-Ama  pepperoni 5 × 2 + mushroom 3 + olives 0          = 13
-Ben  pepperoni 5 × 2 + extra cheese 0 + pineapple 3   = 13
-Chi  mushroom 3 + pepperoni 5 + ham 2 × 2             = 12
-Dee  pineapple 3 × 2 + anchovies 0 + pepperoni 5      = 11
-Eli  pepperoni 5 + sausage 0 × 2 + mushroom 3         =  8
-Fay  ham 2 × 2 + pineapple 3 + jalapeno 0             =  7
+milk (the hive)     7 players   0 + 7 = 7 each
+butter              3 players   6 each
+a sense of regret   1 player    10
+asdfgh              struck      0
 ```
 
-Eli crowned a lone answer and it cost them 5: the same answers with the crown
-on pepperoni would have scored 13.
+The hive of seven scores more than the group of three: the middle pays
+least. The group is labelled "milk" because three of the seven typed it that
+way.
 
-### Example B: a Lone Wolf round
+### Example C: the final round, and a split hive
 
-The same six, prompt "Name a fruit", one answer each. All six answered. Fay's
-answer was struck, but a struck answer still counts as answering, so `n` = 6.
+Eight players, prompt "Name a fruit", in the last round.
 
-| Player | Answer | Group | Score |
+| Answers | Who |
+| --- | --- |
+| Apple, apples, aple | Ama, Ben, Chi |
+| Banana, banana, bananna | Dee, Eli, Fay |
+| mango | Gus |
+| durian | Hal |
+
+`apples` joins `apple` through its singular key. `aple` and `bananna` are
+not real words and are one typo from one. Two groups of three tie for
+biggest, so both are the hive.
+
+```text
+Apple (the hive)    (6 + 3) × 2 = 18 each
+Banana (the hive)   (6 + 3) × 2 = 18 each
+mango               10 × 2 = 20
+durian              10 × 2 = 20
+```
+
+The reveal lands durian and mango together, then Apple and Banana together,
+with the burst THE HIVE IS SPLIT.
+
+### Example D: the sort
+
+Twelve players, prompt "Name a dairy product".
+
+| Player | Answer | Player | Answer |
 | --- | --- | --- | --- |
-| Ama | apple | apple (2) | 0 |
-| Ben | Apples | apple (2) | 0 |
-| Chi | durian | durian (1) | 6 |
-| Dee | banana | banana (1) | 6 |
-| Eli | star fruit | star fruit (1) | 6 |
-| Fay | asdfgh | struck | 0 |
+| Ama | butter | Gus | milk |
+| Ben | Cheese | Hal | yoghurt |
+| Chi | Coke | Ife | yogurt |
+| Dee | cream | Jo | halloumi |
+| Eli | ice cream | Kai | asdf |
+| Fay | Icecream | Lu | Milk |
 
-Dee's banana was unique, which is the kind of thing the room will not let
-them forget.
+The sort screen shows, alphabetically and without counts: `asdf`, `butter`,
+`cheese`, `coke`, `cream`, `halloumi`, `ice cream` (with `icecream` stacked
+under it, because they share a letters-only form), `milk`, `yoghurt` and
+`yogurt`. `asdf` and `halloumi` are marked worth a look. The suggestions row
+offers "yoghurt + yogurt? **Merge**".
 
-### Example C: the sort
+The host merges the yoghurts. They look at `halloumi` and keep it: it is a
+cheese, and the dictionary just does not know it. They strike `asdf`, and
+strike `coke` too, which carries no mark because "coke" is a word. `cream`
+and `ice cream` stay apart after the room shouts about it.
 
-Prompt "Name a dairy product". The sort screen shows, alphabetically and
-without counts: `butter`, `cheese`, `Coke` (somebody's joke), `cream`,
-`ice cream`, `milk`, `yoghurt`, `yogurt`, plus the suggestion
-"yoghurt + yogurt? **Merge**".
-
-The host merges the yoghurts, leaves `cream` and `ice cream` apart after the
-room shouts about it, and strikes `Coke`. The reveal labels the merged group
-with its most common spelling.
+Three groups of two now tie for biggest: ice cream, milk and yoghurt. All
+three are the hive, and each of their six players scores 8 + 2 = 10. Butter,
+Cheese, cream and halloumi score 10 each. Chi and Kai score 0. The merged
+group is labelled "yoghurt": each spelling was written once, and Hal saved
+first.
 
 ## 12. Edge cases and rulings
 
-- **Two of one player's answers in one group** (a manual merge put "cream" and
-  "ice cream" together and one player wrote both): the group counts that
-  player once, and they score it once, with the Queen's double if either was
-  crowned.
-- **A player who answers nothing** scores nothing, and does not count
-  towards `n` in a Lone Wolf round, which counts only players with a saved
-  answer.
+- **A player who answers nothing** scores nothing ("No answer: 0").
 - **A player who goes away mid-round** keeps whatever the server saved before
   they left. Nobody waits for them to press Done.
 - **A player who comes back mid-round** can carry on typing while the clock
   runs.
-- **Every answer struck, or nobody answered**: the round scores nothing and
-  the reveal says so.
-- **Two groups tied for biggest** both land with the burst: "THE HIVE IS
-  SPLIT".
-- **The display label of a group** is its most common original spelling;
-  ties go to the answer saved first.
+- **Every answer struck, or nobody answered**: no groups and no hive. The
+  round scores nothing, and the reveal says so.
+- **Nobody shares an answer**: no hive. Everybody who answered scores 10, or
+  20 in the final round.
+- **Two or more groups tied for biggest** are all the hive and land together:
+  "THE HIVE IS SPLIT".
+- **A struck chip** cannot be merged until it is unstruck. Splitting it
+  leaves every part struck.
 - **The host merges, then the room changes its mind**: Split or Undo, any
   number of times, until **Reveal**. After the reveal the sort is final.
+- **An answer the sort never saw** stands alone as its own group. It should
+  not happen: the sort is built when the clock closes, and anything arriving
+  after that is refused.
+- **A group's label**: at the reveal, §8. On the sort screen, its first real
+  spelling alphabetically, never the most common one, which would tell the
+  room which spelling more people wrote.
 
 ## 13. Config (`backend/config.py`)
 
 ```python
-# --- HIVE MIND (docs/HIVE_MIND.md) --------------------------------------
+# --- HIVE MIND (docs/HIVE_MIND.md) -------------------------------------------
 HM_MIN_PLAYERS = 3
 HM_MAX_PLAYERS = 30
-HM_ANSWERS_PER_PROMPT = 3
 HM_ANSWER_MAX = 40
 HM_PROMPT_MAX = 100
 HM_PROMPTS_PER_PLAYER = 2      # optional, reviewed blind
-HM_ANSWER_SECONDS = 45
+HM_ANSWER_SECONDS = 30
 HM_EXTEND_SECONDS = 15         # the host's "+15 s"
-HM_ROUNDS_DEFAULT = 10
-HM_ROUNDS_MAX = 30
-HM_LONE_WOLF_EVERY = 4         # rounds 4, 8, ... (never the last)
-HM_QUEEN_MULTIPLIER = 2
+HM_ROUNDS_DEFAULT = 12
+HM_ROUNDS_MAX = 40
+HM_UNIQUE_POINTS = 10
+HM_SHARE_PENALTY = 2           # 10, 8, 6, 4, 2, then 0 from six players
 HM_FINAL_MULTIPLIER = 2
-HM_FUZZY_MIN_LENGTH = 5        # shorter answers are never suggested as merges
+HM_FUZZY_MIN_LENGTH = 4        # shorter answers only ever match exactly
+HM_FUZZY_LONG_LENGTH = 8       # from here, two typos still match
+HM_SUGGEST_MIN_LENGTH = 5      # shorter real words are never suggested as merges
 HM_REVEAL_STEP_SECONDS = 1.2
 HM_GRACE_SECONDS = 30
 HM_UNDO_SECONDS = 10
@@ -424,25 +586,34 @@ HM_CODE_LENGTH = 4
 HM_TICK_SECONDS = 0.5
 ```
 
+The deck's tags come from `PARTY_DECK_TAGS` and the review tags from
+`PARTY_TAGS` (PARTY_GAMES.md §2.6).
+
 ## 14. Acceptance checklist
 
-- [ ] Each worked example in §11 is a test in `tests/test_hmrules.py`, with
+- [x] Each worked example in §11 is a test in `tests/test_hmrules.py`, with
       the exact scores.
-- [ ] Normal forms and keys behave as §5.2 says, including the `cheeses`,
-      `boxes`, `glasses` and `jalapeño` cases, and `beer`/`bear` is never
-      suggested.
+- [x] Normal forms and keys behave as §5.2 says, including the `Pepperoni!`,
+      `jalapeño`, `the Beatles`, `cheeses`, `boxes`, `glasses` and `berries`
+      cases.
+- [x] `mushrom` joins `mushroom`, `burna boi` joins `burna boy` and
+      `icecream` joins `ice cream`; `beer` and `bear` stay apart and are not
+      suggested; `yoghurt` and `yogurt` stay apart and are suggested.
+- [x] The points table of §0, the hive (ties included), struck answers and
+      the final round's ×2 are tested.
+- [x] Merge, split, strike and undo are all reversible until the reveal, and
+      the reveal is computed from the sort as it stands.
+- [x] The sort's public view is the same for any two rounds with the same
+      distinct answers, and carries no names, counts or save order.
+- [x] The deck loads, and a bad deck is refused.
 - [ ] No snapshot before the sorting phase carries another player's answer;
-      none before the reveal carries a name, a count or a Queen against an
-      answer.
+      none before the reveal carries a name or a count against an answer.
 - [ ] The clock closes early when every online player is done, and never
       waits on a player who is away.
 - [ ] Answers saved before the close count; anything arriving after is
       refused.
-- [ ] Merge, split, strike and undo are all reversible until the reveal, and
-      the reveal is computed from the sort as it stands.
-- [ ] Lone Wolf rounds land where `HM_LONE_WOLF_EVERY` puts them, the last
-      round is never one, and it counts double.
 - [ ] The phone and the shared screen work with three players and with
       thirty.
 - [ ] Every stage reads correctly with animation off.
-- [ ] The guard test: `hmroster.py` never imports the mailer.
+- [ ] The guard test: nothing Hive Mind uses can send mail (PARTY_GAMES.md
+      §2.2).

@@ -499,6 +499,11 @@ BS_PERK_POINTS = {
 PARTY_TAGS = BS_TAGS
 PARTY_TAG_WEIGHTS = BS_TAG_WEIGHTS
 PARTY_DECK_TAGS = ("family", "spicy")
+PARTY_REPEAT_WEIGHTS = BS_REPEAT_WEIGHTS   # an author's first, second, third pick
+PARTY_DEFAULT_TAG = "mid"      # built-in and host-written prompts, until retagged
+PARTY_SPICY_DEFAULT = False    # spicy built-in prompts stay out unless the host allows them
+PARTY_NAME_MAX = 18            # the in-game name, as BS_NAME_MAX
+PARTY_HOST_COOKIE_SECONDS = 60 * 60 * 24 * 30   # how long the host door stays open
 
 # --- HIVE MIND (docs/HIVE_MIND.md) -------------------------------------------
 # Scoring settled by the owner, 18 December 2026 (HIVE_MIND.md §0): one answer
@@ -519,6 +524,7 @@ HM_SHARE_PENALTY = 2           # 10, 8, 6, 4, 2, then 0 from six players
 HM_FINAL_MULTIPLIER = 2
 HM_FUZZY_MIN_LENGTH = 4        # shorter answers only ever match exactly
 HM_FUZZY_LONG_LENGTH = 8       # from here, two typos still match
+HM_SUGGEST_MIN_LENGTH = 5      # shorter real words are never suggested as merges
 HM_REVEAL_STEP_SECONDS = 1.2
 HM_GRACE_SECONDS = 30
 HM_UNDO_SECONDS = 10

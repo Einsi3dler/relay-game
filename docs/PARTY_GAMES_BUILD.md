@@ -21,7 +21,7 @@ and its notes below are written.
 | --- | --- | --- | --- |
 | Shared groundwork | 0 | `backend/wordlist.py`, `backend/data/words/`, `tests/test_wordlist.py`, the `PARTY_*`, `HM_*`, `RR_*`, `SF_*` blocks in `backend/config.py`, this file | Done |
 | A. Shared base | 1 | `backend/partyseats.py`, `backend/partybank.py`, `backend/partyserver.py`, `frontend/party-common.js`, `frontend/party.css`, `tests/test_party*.py` | In progress |
-| B. Hive Mind rules | 1 | `backend/hmrules.py`, `backend/data/hivemind_deck.json`, `tests/test_hmrules.py`, the body of `docs/HIVE_MIND.md` | In progress |
+| B. Hive Mind rules | 1 | `backend/hmrules.py`, `backend/data/hivemind_deck.json`, `tests/test_hmrules.py`, the body of `docs/HIVE_MIND.md` | Done |
 | C. Read the Room rules | 1 | `backend/rrrules.py`, `backend/data/readroom_deck.json`, `tests/test_rrrules.py` | Done |
 | D. Short Fuse words and rules | 1 | `backend/sfwords.py`, `backend/sfrules.py`, `backend/data/words/blocked.txt`, `tests/test_sfwords.py`, `tests/test_sfrules.py` | Done |
 | E. Hive Mind room, server, screens | 2 | `backend/hmroom.py`, `backend/hmserver.py`, `backend/hmroster.py` (only if needed), `frontend/hivemind*.{html,js,css}`, `tests/test_hmroom.py`, `tests/test_hmserver.py` | Waiting for A and B |
@@ -82,7 +82,62 @@ next wave codes against, anything left undone, anything it changed in a spec.
 
 ### B. Hive Mind rules
 
-*(pending)*
+Done 18 December 2026. `.venv/bin/python -m pytest -q tests/test_hmrules.py`:
+79 passed.
+
+**Files:** `backend/hmrules.py`, `backend/data/hivemind_deck.json` (151
+prompts, 22 spicy), `tests/test_hmrules.py`, `HM_SUGGEST_MIN_LENGTH` in the
+HM config block, and HIVE_MIND.md rewritten from §0.1 on (one answer, the
+hive, matching as built, four worked examples that are tests).
+
+**API the room calls:**
+
+- Answers: `tidy(text)` (as kept and shown), `answer_problem(text) -> str |
+  None`, `prompt_problem(text)`, `normal_form(text)`, and `Answer(player,
+  text, saved_at)` (frozen; `.spelling` is its normal form; `saved_at` only
+  breaks label ties).
+- The sort: `Sort.of(answers)` groups automatically. The host's moves are
+  `merge(a, b)`, `split(chip, spelling=None)`, `strike`, `unstrike` and
+  `undo()` (unlimited). Each raises `SortRefused(ValueError)` with a message
+  for the host and changes nothing. Reading: `chips()`, `chip_of(spelling)`
+  (the phone uses it to say which chip holds your answer), `members`,
+  `is_struck`, `is_marked`, `label`, `can_undo`, `groups()`, `struck()`,
+  `open_suggestions()`, and `public()`, which is what the shared screen gets
+  while sorting.
+- Scoring: `score_round(answers, sort, *, final=False, players=()) ->
+  RoundResult`. `players` adds a "No answer" line for whoever didn't answer.
+- Deck: `load_deck()` and `DECK_PATH`. Lane A's prompt bank takes a validator;
+  lane E's should be: refuse if `hmrules.prompt_problem(p.get("text"))` or
+  `set(p) != {"text"}`, else return `{"text": hmrules.tidy(p["text"])}`.
+
+**Shapes:**
+
+- A chip id is the chip's alphabetically first spelling.
+- `Sort.public()` is `{"chips": [{"id", "label", "spellings", "struck",
+  "marked"}] sorted by label, "suggestions": [{"a", "b", "spellings"}],
+  "can_undo"}`. It has no counts, names or save order, and two rooms with the
+  same distinct answers get identical views (tested). Spellings are normal
+  forms, so a typed form can't hint that someone else wrote the same thing.
+- `RoundResult(groups, steps, hive, struck, scores, final)`. `steps` are the
+  reveal beats: all lone answers, then each group by ascending size, then the
+  hive or tied hives. `Score(player, answer, group, size, unique, hive,
+  multiplier, points, struck, line)`, where `line` reads like "Pepperoni, 3 of
+  you: 6 + 3 for the hive = 9".
+
+**Matching as built** (HIVE_MIND.md §5.2): spellings sharing a key or a
+letters-only form always join. Typo merges go closest pair first, and two
+groups join only if every pair across them is within the allowance and isn't
+two real words, so a typo can never pull two real words together. Two real
+spellings of one thing (`yoghurt`/`yogurt`, and `peperoni`/`pepperoni`, since
+ENABLE has both) are **suggested**, one tap for the host, never merged on
+their own. All-digit words are real, so `1984` and `1985` never merge;
+`7up` is unknown, so it is marked. Grouping depends only on the set of
+distinct spellings, never on who answered first or how many did, which is
+what keeps the sort leak-free. 30 long answers group in under 100 ms.
+
+**Spec changes:** §0's Matching row wrongly said `beer`/`bear` would be
+suggested; under the five-letter minimum they never are. It now names
+`yoghurt`/`yogurt`.
 
 ### C. Read the Room rules
 
