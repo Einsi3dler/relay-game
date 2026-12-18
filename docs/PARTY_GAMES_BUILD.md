@@ -1,5 +1,10 @@
 # Party games — build log and handoff
 
+**Finishing Hive Mind or Short Fuse? Start from its handoff instead:**
+[HANDOFF_HIVE_MIND.md](HANDOFF_HIVE_MIND.md) or
+[HANDOFF_SHORT_FUSE.md](HANDOFF_SHORT_FUSE.md). Each is self-contained: what
+exists, what is left in order, and what done means.
+
 **Read this first if you are picking the party-games build up.** It says what
 is built, who (which lane) is building the rest, the rules for working in
 parallel, and how to resume. The game rules live in the specs, not here:
@@ -24,9 +29,9 @@ and its notes below are written.
 | B. Hive Mind rules | 1 | `backend/hmrules.py`, `backend/data/hivemind_deck.json`, `tests/test_hmrules.py`, the body of `docs/HIVE_MIND.md` | Done |
 | C. Read the Room rules | 1 | `backend/rrrules.py`, `backend/data/readroom_deck.json`, `tests/test_rrrules.py` | Done |
 | D. Short Fuse words and rules | 1 | `backend/sfwords.py`, `backend/sfrules.py`, `backend/data/words/blocked.txt`, `tests/test_sfwords.py`, `tests/test_sfrules.py` | Done |
-| E. Hive Mind room, server, screens | 2 | `backend/hmroom.py`, `backend/hmserver.py`, `backend/hmroster.py` (only if needed), `frontend/hivemind*.{html,js,css}`, `tests/test_hmroom.py`, `tests/test_hmserver.py` | In progress |
+| E. Hive Mind room, server, screens | 2 | `backend/hmroom.py`, `backend/hmserver.py`, `backend/hmroster.py` (only if needed), `frontend/hivemind*.{html,js,css}`, `tests/test_hmroom.py`, `tests/test_hmserver.py` | Paused and handed off: [HANDOFF_HIVE_MIND.md](HANDOFF_HIVE_MIND.md) |
 | F. Read the Room room, server, screens | 2 | `backend/rrroom.py`, `backend/rrserver.py`, `backend/rrroster.py` (only if needed), `frontend/readroom*.{html,js,css}`, `tests/test_rrroom.py`, `tests/test_rrserver.py` | Done, wired in, played end to end |
-| G. Short Fuse room, server, screens | 2 | `backend/sfroom.py`, `backend/sfserver.py`, `backend/sfroster.py` (only if needed), `frontend/shortfuse*.{html,js,css}`, `tests/test_sfroom.py`, `tests/test_sfserver.py` | In progress |
+| G. Short Fuse room, server, screens | 2 | `backend/sfroom.py`, `backend/sfserver.py`, `backend/sfroster.py` (only if needed), `frontend/shortfuse*.{html,js,css}`, `tests/test_sfroom.py`, `tests/test_sfserver.py` | Paused and handed off: [HANDOFF_SHORT_FUSE.md](HANDOFF_SHORT_FUSE.md) |
 | Integration | 3 | `backend/main.py` (one `include_router` per game), `frontend/hub.html` and `frontend/site.css` (the cards), the full test run, the smoke run, commits | Not started |
 
 ## Rules for parallel work
