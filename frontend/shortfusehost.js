@@ -1,13 +1,12 @@
 /* SHORT FUSE — the host's screen, which is the shared screen.
  *
- * The host runs the game and never plays. They share this page on the call,
- * so the server gives it no secret a player wouldn't get: never a fuse time,
- * never a Spark card's letters, never a Ghost bet before the round ends
- * (backend/sfroom.py, docs/SHORT_FUSE.md §12, §13.2).
+ * Uses the same persistent circular bomb arena (`SF.createArena`) as the
+ * phone, kept mounted across snapshots during `playing`/`paused` so the
+ * center bomb arrow and orbiting bombs smoothly rotate and glide clockwise
+ * around the circle whenever a word is defused.
  *
  * Live typing arrives as lightweight `typing` events and updates only the
- * matching bomb's typing line in place via SF.paintTyping — never a full
- * redraw of the ring ten times a second.
+ * matching holder's typing pill in place via SF.paintTyping.
  *
  * Player text only ever goes in through textContent. No build step. Needs
  * party-common.js and shortfuse-common.js loaded first.
@@ -24,6 +23,7 @@
   var socket = null;
   var live = null;
   var liveTyping = {};        // bombId -> { turn, text }
+  var mode = null;            // "play" when persistent playView is mounted in #host
 
   document.getElementById("mute-slot").replaceWith(P.muteButton());
 
@@ -104,135 +104,58 @@
     ];
   }
 
-  /* ------------------------------------------------------------ the ring -- */
+  /* -------------------------------------------- persistent playing shell -- */
 
-  function ringTrackSvg() {
-    var rootSvg = SF.svg("svg", {
-      "class": "sf-ring__svg",
-      viewBox: "0 0 700 440",
-      preserveAspectRatio: "none",
-      "aria-hidden": "true",
-      focusable: "false"
-    });
-    rootSvg.appendChild(SF.svg("ellipse", {
-      "class": "sf-ring__shadow", cx: "355", cy: "225", rx: "285", ry: "165"
-    }));
-    rootSvg.appendChild(SF.svg("ellipse", {
-      "class": "sf-ring__track", cx: "350", cy: "220", rx: "285", ry: "165"
-    }));
-    return rootSvg;
-  }
+  var play = (function () {
+    var undoSlot = h("div");
+    var headSlot = h("div");
+    var bannerSlot = h("div");
+    var arena = SF.createArena({ compact: false });
+    var toolsSlot = h("div");
+    var rosterSlot = h("div");
+    var footSlot = h("div");
+    var wrap = h("div", { "class": "sf-hostplay" },
+      undoSlot, headSlot, bannerSlot, arena.node, toolsSlot, rosterSlot, footSlot);
+    return {
+      wrap: wrap, undoSlot: undoSlot, headSlot: headSlot, bannerSlot: bannerSlot,
+      arena: arena, toolsSlot: toolsSlot, rosterSlot: rosterSlot, footSlot: footSlot
+    };
+  })();
 
-  function playerMap(s) {
-    var map = {};
-    (s.players || []).forEach(function (p) { map[p.id] = p; });
-    return map;
-  }
-
-  function seatChip(s, player, index, total, bomb, boom) {
-    var angle = -Math.PI / 2 + (2 * Math.PI * index) / Math.max(1, total);
-    var leftPct = 50 + 41 * Math.cos(angle);
-    var topPct = 50 + 38 * Math.sin(angle);
-    var compact = total > 16;
-    var stageIdx = s.stage ? s.stage.index : 0;
-    var paused = !!s.paused;
-    var isHolder = !!bomb;
-    var isGhost = !!player.out;
-    var label = (compact && !isHolder && !boom) ? SF.initials(player.name) : player.name;
-
-    var entry = bomb && liveTyping[bomb.id];
-    var typed = (entry && entry.turn === bomb.turn) ? entry.text : "";
-
-    return h("li", {
-      "class": "sf-seat" + (isHolder ? " is-holder" : "") + (isGhost ? " is-ghost" : "") +
-               (player.reconnecting ? " is-reconnecting" : "") + (boom ? " is-boom" : "") +
-               (compact ? " is-compact" : ""),
-      style: "left:" + leftPct.toFixed(2) + "%;top:" + topPct.toFixed(2) + "%"
-    },
-      h("div", { "class": "sf-seat__card" },
-        h("span", { "class": "sf-seat__name", text: label }),
-        isGhost
-          ? h("span", { "class": "sf-seat__ghost", text: "Ghost" })
-          : h("div", { "class": "sf-seat__meta" },
-              SF.hearts(player.lives, s.hearts, true),
-              h("span", { "class": "sf-seat__spark",
-                          text: (player.spark ? player.spark[0] + "/" + player.spark[1] : "0/8") })),
-        player.reconnecting && !isGhost
-          ? h("span", { "class": "sf-seat__away", text: "reconnecting" }) : null),
-      isHolder
-        ? h("div", { "class": "sf-seat__bomb" },
-            SF.bombSvg(stageIdx, { small: true, paused: paused }),
-            h("span", { "class": "bs-sticker sf-letters sf-letters--sm", text: bomb.letters || "" }),
-            h("span", { "class": "sf-seat__typing",
-                        "data-sf-typing-bomb": String(bomb.id),
-                        "data-sf-typing-turn": String(bomb.turn),
-                        text: typed || "…" }))
-        : null,
-      boom
-        ? h("div", { "class": "sf-seat__boom" },
-            h("span", { "class": "sf-feed__boom", text: "BOOM!" }),
-            h("span", { "class": "sf-seat__example",
-                        text: boom.letters + ": " + (boom.example ? "try " + boom.example : "no words") }))
-        : null);
-  }
-
-  function ringSection(s) {
-    var ring = s.ring || [];
-    var map = playerMap(s);
-    var litBySeat = {};
-    var boomBySeat = {};
-    (s.bombs || []).forEach(function (b) {
-      if (b.state === "lit") litBySeat[b.seat] = b;
-      else if (b.state === "boom" && b.boom) boomBySeat[b.seat] = b.boom;
-    });
-
-    return h("section", { "class": "bs-card sf-ringcard", "aria-label": "The ring" },
-      h("div", { "class": "sf-ring" },
-        ringTrackSvg(),
-        h("div", { "class": "sf-center" },
-          SF.stageSticker(s.stage),
-          SF.roundClock(s.clock),
-          h("p", { "class": "sf-center__alive", text: s.alive + " of " + s.seated + " still in" }),
-          s.final_two ? h("span", { "class": "bs-sticker sf-finaltwo", text: "FINAL TWO!" }) : null,
-          SF.recentWords(s)),
-        h("ul", { "class": "sf-ring__seats" }, ring.map(function (pid, idx) {
-          var player = map[pid] || { id: pid, name: P.nameOf(s, pid), lives: 0, out: true };
-          return seatChip(s, player, idx, ring.length, litBySeat[idx], boomBySeat[idx]);
-        }))));
-  }
-
-  /* ------------------------------------------------------------ playing -- */
-
-  function playingStage(s) {
+  function paintPlaying(s) {
     var paused = !!s.paused;
     var byHost = s.paused === "host";
     var stageIdx = s.stage ? s.stage.index : 0;
     var litBombs = (s.bombs || []).filter(function (b) { return b.state === "lit"; });
+    var undoSecs = (s.limits && s.limits.undo_seconds) || 10;
 
-    var nodes = [
-      h("div", { "class": "bs-head" },
+    P.mount(play.undoSlot, [P.undoBar(s, host)]);
+    P.mount(play.headSlot, [
+      h("div", { "class": "bs-head sf-hosthead" },
         h("span", { "class": "bs-sticker", text: "Round " + s.round + " of " + s.rounds }),
         SF.stageSticker(s.stage),
+        SF.roundClock(s.clock),
         paused ? h("span", { "class": "bs-sticker sf-pausedtag", text: "PAUSED" }) : null)
-    ];
+    ]);
 
+    var banners = [];
     if (stageIdx === 2 && !paused) {
-      nodes.push(h("div", { "class": "bs-burst sf-burst sf-burst--mini", "aria-hidden": "true" },
+      banners.push(h("div", { "class": "bs-burst sf-burst sf-burst--mini", "aria-hidden": "true" },
         h("span", { text: "SHORT FUSE!" })));
     }
-
     if (paused) {
-      nodes.push(h("div", { "class": "bs-card sf-banner sf-banner--paused" },
+      banners.push(h("div", { "class": "bs-card sf-banner sf-banner--paused" },
         h("span", { "class": "sf-banner__tag", text: "PAUSED" }),
         h("span", { "class": "sf-banner__text",
                     text: s.paused === "away"
                       ? "Every living player is reconnecting. The round resumes as soon as someone is back."
                       : "Every fuse and the stage clock are frozen." })));
     }
+    P.mount(play.bannerSlot, banners);
 
-    nodes.push(ringSection(s));
+    // Update the circular arena IN PLACE so arrow/bombs rotate smoothly!
+    play.arena.update(s, liveTyping);
 
-    // Host controls: Pause / Resume and New letters per lit bomb.
     var tools = [
       h("button", {
         "class": "bs-btn " + (byHost ? "bs-btn--go" : "bs-btn--ghost"),
@@ -251,28 +174,33 @@
         });
       })));
     }
-    nodes.push(h("div", { "class": "sf-hostbar" }, tools));
-    nodes.push(P.roster(s, {
+    P.mount(play.toolsSlot, [h("div", { "class": "sf-hostbar" }, tools)]);
+    P.mount(play.rosterSlot, [P.roster(s, {
       onGone: function (p) { host("drop", { player: p.id }); },
       tag: function (p) { return p.out ? "Ghost" : p.holding ? "holding" : ""; }
-    }));
-    return nodes;
+    })]);
+    P.mount(play.footSlot, [P.hostFoot(s, host, { undoSeconds: undoSecs })]);
   }
 
   /* -------------------------------------------------------------- render -- */
 
-  function screen(s) {
-    if (s.phase === "lobby") return lobby(s);
-    if (s.phase === "playing" || s.phase === "paused") return playingStage(s);
-    if (s.phase === "over") return SF.roundOver(s, true, function () { host("next"); });
-    return SF.finalScreen(s, true);
-  }
-
   function render() {
     var s = live;
     if (!s) return;
+    if (s.phase === "playing" || s.phase === "paused") {
+      if (mode !== "play") {
+        mode = "play";
+        P.mount(root, [play.wrap]);
+      }
+      paintPlaying(s);
+      return;
+    }
+    mode = s.phase;
     var undoSecs = (s.limits && s.limits.undo_seconds) || 10;
-    P.mount(root, [P.undoBar(s, host)].concat(screen(s), [
+    var body = s.phase === "lobby" ? lobby(s)
+      : s.phase === "over" ? SF.roundOver(s, true, function () { host("next"); })
+      : SF.finalScreen(s, true);
+    P.mount(root, [P.undoBar(s, host)].concat(body, [
       P.hostFoot(s, host, { undoSeconds: undoSecs })
     ]));
   }

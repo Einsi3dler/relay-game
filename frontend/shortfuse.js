@@ -1,12 +1,14 @@
 /* SHORT FUSE — the player's phone, from the join code to the final score.
  *
- * The word field stays on screen and focused for the whole round (iOS opens
- * the keyboard only on a tap, docs/SHORT_FUSE.md §13.1), so #stage-play is
- * updated in place and never torn down while playing. While not holding a
- * bomb, typing goes nowhere and the field says "Wait for a bomb".
+ * The circular bomb arena sits right at the top (with you at 6 o'clock, right
+ * above your typing bar) and stays mounted in place so the bomb and its
+ * rotating arrow glide smoothly clockwise toward you. The word field stays on
+ * screen and focused all round so iOS/Android never drop the keyboard
+ * (docs/SHORT_FUSE.md §13.1).
  *
- * Live typing events (`type: "typing"`) update only the matching bomb's
- * typing line in the feed, never the input or the whole stage.
+ * Live typing events (`type: "typing"`) update only the matching holder's
+ * typing pill on the ring via SF.paintTyping — never rebuilding the arena or
+ * touching input focus.
  *
  * No build step. Needs party-common.js and shortfuse-common.js loaded first.
  */
@@ -25,7 +27,6 @@
   var liveTyping = {};         // bombId -> { turn, text }
   var pickedBet = null;        // Ghost's selected survivor before Lock it in
   var lastTurn = null;         // bomb turn the field was last cleared for
-  var flashNode = null;        // current DEFUSED! or BOOM! banner
   var flashTimer = null;
   var typeTimer = null;
   var lastTypeAt = 0;
@@ -44,6 +45,7 @@
     playClock: document.getElementById("play-clock"),
     playHearts: document.getElementById("play-hearts"),
     playAlert: document.getElementById("play-alert"),
+    playArena: document.getElementById("play-arena"),
     playFlash: document.getElementById("play-flash"),
     playAction: document.getElementById("play-action"),
     playPrompt: document.getElementById("play-prompt"),
@@ -53,11 +55,14 @@
     wordError: document.getElementById("word-error"),
     playBet: document.getElementById("play-bet"),
     playSpark: document.getElementById("play-spark"),
-    playFeed: document.getElementById("play-feed"),
     game: document.getElementById("stage-game")
   };
 
   document.getElementById("mute-slot").replaceWith(P.muteButton());
+
+  // Persistent circular bomb arena, mounted once inside #play-arena.
+  var arena = SF.createArena({ compact: true });
+  el.playArena.appendChild(arena.node);
 
   /* ------------------------------------------------------------- helpers -- */
 
@@ -84,19 +89,14 @@
 
   function showFlash(node, ms) {
     clearTimeout(flashTimer);
-    flashNode = node;
     P.mount(el.playFlash, node ? [node] : []);
     if (node && ms) {
-      flashTimer = setTimeout(function () {
-        flashNode = null;
-        P.mount(el.playFlash, []);
-      }, ms);
+      flashTimer = setTimeout(function () { P.mount(el.playFlash, []); }, ms);
     }
   }
 
   function shakeForm() {
     el.wordForm.classList.remove("sf-word--shake");
-    // Re-add on next tick so repeated refusals re-trigger the shake.
     setTimeout(function () { el.wordForm.classList.add("sf-word--shake"); }, 10);
   }
 
@@ -129,11 +129,8 @@
     var hz = (live && live.limits && live.limits.typing_hz) || 10;
     var gap = Math.ceil(1000 / hz);
     var wait = Math.max(0, lastTypeAt + gap - Date.now());
-    if (wait === 0) {
-      emitTypingNow();
-    } else if (!typeTimer) {
-      typeTimer = setTimeout(emitTypingNow, wait);
-    }
+    if (wait === 0) emitTypingNow();
+    else if (!typeTimer) typeTimer = setTimeout(emitTypingNow, wait);
   }
 
   el.wordField.addEventListener("input", function () {
@@ -157,7 +154,6 @@
     clearTimeout(typeTimer);
     typeTimer = null;
     send({ type: "word", text: word });
-    // Keep focus on the field so iOS/Android never drop the keyboard.
     el.wordField.focus();
   });
 
@@ -237,24 +233,23 @@
     P.mount(el.playClock, [SF.roundClock(s.clock)]);
     P.mount(el.playHearts, inPlay ? [SF.hearts(mine.lives, s.hearts, false)] : []);
 
-    // Top alert: paused, SHORT FUSE!, or FINAL TWO!
     var alerts = [];
     if (paused) {
       alerts.push(h("div", { "class": "bs-card sf-banner sf-banner--paused" },
         h("span", { "class": "sf-banner__tag", text: "PAUSED" }),
         h("span", { "class": "sf-banner__text",
-                    text: s.paused === "away" ? "Waiting for players to reconnect." : "The host paused the round. All fuses are frozen." })));
+                    text: s.paused === "away" ? "Waiting for players to reconnect."
+                                              : "The host paused the round. All fuses are frozen." })));
     } else if (stageIdx === 2) {
       alerts.push(h("div", { "class": "sf-banner sf-banner--short" },
-        h("span", { "class": "bs-sticker sf-stage sf-stage--2", text: "SHORT FUSE!" }),
-        s.final_two ? h("span", { "class": "bs-sticker sf-finaltwo", text: "FINAL TWO" }) : null));
-    } else if (s.final_two) {
-      alerts.push(h("div", { "class": "sf-banner" },
-        h("span", { "class": "bs-sticker sf-finaltwo", text: "FINAL TWO" })));
+        h("span", { "class": "bs-sticker sf-stage sf-stage--2", text: "SHORT FUSE!" })));
     }
     P.mount(el.playAlert, alerts);
 
-    // Action card prompt area + persistent word form
+    // Update the circular bomb arena in place!
+    arena.update(s, liveTyping);
+
+    // Action bar right below the circle
     el.wordField.maxLength = (s.limits && s.limits.word_max) || 30;
     if (inPlay) {
       el.wordForm.hidden = false;
@@ -269,29 +264,27 @@
         el.wordField.placeholder = paused ? "Paused" : "Type a word with " + mine.letters;
         el.wordGo.disabled = paused;
         P.mount(el.playPrompt, [
-          h("div", { "class": "sf-hold" },
-            SF.bombSvg(stageIdx, { paused: paused }),
-            h("div", { "class": "sf-hold__letters" },
-              h("span", { "class": "bs-label", text: "Your letters" }),
-              h("span", { "class": "bs-sticker sf-letters sf-letters--giant", text: mine.letters || "" })))
+          h("div", { "class": "sf-turnbar" },
+            h("span", { "class": "bs-sticker sf-turnbar__tag", text: "YOUR TURN!" }),
+            h("span", { "class": "bs-sticker sf-letters sf-turnbar__letters", text: mine.letters || "" }))
         ]);
       } else {
         lastTurn = null;
         if (el.wordField.value) el.wordField.value = "";
         el.wordField.placeholder = "Wait for a bomb";
         el.wordGo.disabled = true;
-        var waitNodes = [];
         if (nextUp) {
-          waitNodes.push(h("div", { "class": "sf-next" },
-            h("span", { "class": "bs-sticker sf-next__tag", text: "NEXT!" }),
-            h("p", { "class": "sf-next__line", text: "A bomb is 1 seat away — keep the keyboard ready." })));
+          P.mount(el.playPrompt, [
+            h("div", { "class": "sf-next" },
+              h("span", { "class": "bs-sticker sf-next__tag", text: "NEXT!" }),
+              h("p", { "class": "sf-next__line", text: "1 seat away — keep the keyboard ready." }))
+          ]);
         } else {
           var awayText = mine.nearest
             ? "Nearest bomb: " + SF.plural(mine.nearest, "seat", "seats") + " away."
             : "Wait for a bomb.";
-          waitNodes.push(h("p", { "class": "sf-waitline", text: awayText }));
+          P.mount(el.playPrompt, [h("p", { "class": "sf-waitline", text: awayText })]);
         }
-        P.mount(el.playPrompt, waitNodes);
       }
     } else {
       lastTurn = null;
@@ -302,14 +295,13 @@
                       text: mine.status === "ghost" ? "GHOST" : "WATCHING" }),
           h("p", { "class": "sf-ghosthead__line",
                    text: mine.status === "ghost"
-                     ? "You're out for this round. Watch live and bet on the survivor."
+                     ? "You're out for this round. Watch the ring live and bet on the survivor."
                      : "You're sitting this round out. You'll be in the next one." }))
       ]);
     }
 
     P.mount(el.playBet, [betCard(s)]);
     P.mount(el.playSpark, inPlay ? [SF.sparkCard(mine.spark)] : []);
-    P.mount(el.playFeed, [SF.bombFeed(s, liveTyping)]);
   }
 
   /* -------------------------------------------------------------- render -- */
@@ -350,7 +342,6 @@
     P.mount(el.game, nodes);
   }
 
-  /* Sound, vibration and brief DEFUSED! / BOOM! flashes on state transitions. */
   function cue(before, after) {
     if (!before || after.phase === "lobby") return;
     if (after.phase === "over" || after.phase === "final") {
@@ -401,7 +392,6 @@
     socket = P.connect(SLUG, "", {
       onState: function (state) {
         var moved = !live || live.phase !== state.phase || live.round !== state.round;
-        // Clear stale typing entries for bombs whose turn moved on.
         (state.bombs || []).forEach(function (b) {
           var prev = liveTyping[b.id];
           if (prev && prev.turn !== b.turn) delete liveTyping[b.id];

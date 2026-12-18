@@ -77,9 +77,9 @@
     </section>
 
     <!-- ---------------------------------------------------- playing --- -->
-    <!-- Built once and updated in place: the word field stays on screen and
-         focused for the whole round so iOS/Android keep the keyboard open
-         (docs/SHORT_FUSE.md §13.1). -->
+    <!-- Built once and updated in place: the circular arena animates
+         smoothly and the word field stays mounted and focused all round so
+         iOS/Android keep the keyboard open (docs/SHORT_FUSE.md §13.1). -->
     <section class="bs-stage sf-play" id="stage-play" hidden>
       <div class="bs-head sf-play__head">
         <span class="bs-sticker" id="play-round">Round 1</span>
@@ -89,6 +89,7 @@
       </div>
 
       <div id="play-alert" aria-live="polite"></div>
+      <div id="play-arena"></div>
       <div id="play-flash" aria-live="assertive"></div>
 
       <div class="bs-card sf-action" id="play-action">
@@ -108,7 +109,6 @@
 
       <div id="play-bet"></div>
       <div id="play-spark"></div>
-      <div id="play-feed"></div>
     </section>
 
     <!-- -------------------------------------------------------- game --- -->
