@@ -1,0 +1,875 @@
+/* READ THE ROOM — what the game adds to toon.css and party.css.
+ *
+ * Loaded after both. Only adds: every class here is `rr-`, and a toon
+ * component is never restyled, only placed or given a token colour as a
+ * variant (docs/PARTY_GAMES.md §3.1). Outlines, shadows and corners come
+ * from --bs-line, --bs-shadow(-sm) and --bs-radius; colours from the toon
+ * tokens only (tests/test_rrserver.py refuses a literal colour).
+ *
+ * The signature is the split bar (READ_THE_ROOM.md §10.1): one cell per
+ * player in an ink outline, side A yellow with an A, side B cyan with a B,
+ * an ink divider with a round handle when it is an input, and every guess a
+ * small tilted name sticker on a stalk, stacked upward when close. The Scale
+ * is the same idea on a number line, its guesses hanging underneath.
+ *
+ * Motion uses the toon keyframes only. Anything animated is laid out in its
+ * final place and only *arrives* there, so with animation off (toon.css,
+ * prefers-reduced-motion) every count, pin and badge is simply on screen.
+ * An animated element never carries a layout transform of its own, because
+ * a keyframe ending in `transform: none` would wipe it: pins are placed by
+ * a still anchor and the sticker inside it moves.
+ */
+
+/* ------------------------------------------------------------ stickers -- */
+
+.rr-head { margin: 4px 0 6px; }
+.rr-round { background: var(--bs-paper); transform: rotate(-3deg); }
+.rr-kind--split { background: var(--bs-yellow); }
+.rr-kind--scale { background: var(--bs-cyan); }
+.rr-kind--final {
+  background: var(--bs-pink);
+  color: var(--bs-paper);
+  -webkit-text-stroke: 1px var(--bs-ink);
+  transform: rotate(-4deg);
+}
+
+/* ------------------------------------------------------------- prompts -- */
+
+.rr-card--prompt { margin: 14px 0 18px; }
+
+.rr-prompt {
+  margin: 0;
+  font-family: var(--bs-display);
+  font-size: clamp(1.5rem, 6vw, 2rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.rr-prompt--small { margin-top: 8px; font-size: 1.35rem; }
+.rr-prompt__note { margin: 12px 0 0; font-size: 0.9rem; }
+
+.rr-sides {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rr-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 12px;
+  background: var(--bs-paper);
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+
+.rr-side--a { background: var(--bs-yellow); }
+.rr-side--b { background: var(--bs-cyan); }
+.rr-side__text { min-width: 0; }
+
+.rr-side__letter {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 10px;
+  background: var(--bs-paper);
+  font-family: var(--bs-display);
+  font-size: 1.1rem;
+}
+
+.rr-side__letter--a { background: var(--bs-yellow); }
+.rr-side__letter--b { background: var(--bs-cyan); }
+
+/* The question again, on the field over a reveal. */
+.rr-question {
+  margin: 12px 0 16px;
+  color: var(--bs-paper);
+  font-family: var(--bs-display);
+  font-size: 1.3rem;
+  line-height: 1.2;
+  text-shadow: 2px 2px 0 var(--bs-ink);
+  overflow-wrap: anywhere;
+}
+
+.rr-question--big { font-size: clamp(1.6rem, 5vw, 2.2rem); }
+
+/* The shared screen's prompt: the question is the headline. */
+.rr-headline { margin: 14px 0 0; font-size: clamp(2rem, 6vw, 3rem); overflow-wrap: anywhere; }
+.rr-card--sides { margin-top: 20px; }
+.rr-card--sides .rr-sides { margin-top: 0; }
+
+/* ------------------------------------------------------------ the bar -- */
+
+.rr-split { margin-top: 14px; }
+
+.rr-bar { position: relative; }
+
+.rr-bar__cells {
+  --rr-bar-h: 104px;
+  display: flex;
+  height: var(--rr-bar-h);
+  border: var(--bs-line);
+  border-radius: 14px;
+  background: var(--bs-paper);
+}
+
+.bs--host .rr-bar__cells { --rr-bar-h: 136px; }
+.rr-bar--input .rr-bar__cells { --rr-bar-h: 72px; }
+
+.rr-cell {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0;
+  border-left: 2px solid var(--bs-ink);
+  background: var(--bs-paper);
+  animation: bs-pop 0.35s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+
+.rr-cell:first-child { border-left: 0; border-radius: 10px 0 0 10px; }
+.rr-cell:last-child { border-radius: 0 10px 10px 0; }
+.rr-cell:only-child { border-radius: 10px; }
+.rr-cell--a { background: var(--bs-yellow); }
+.rr-cell--b { background: var(--bs-cyan); }
+.rr-bar--input .rr-cell { animation: none; }
+
+.rr-cell__letter {
+  font-family: var(--bs-display);
+  font-size: clamp(0.7rem, calc(26rem / var(--rr-cells, 10)), 1.5rem);
+  line-height: 1;
+}
+
+/* Names run up the cell, so thirty of them still fit across a phone. */
+.rr-cell__name {
+  min-height: 0;
+  max-height: calc(var(--rr-bar-h) - 2.4em);
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: clamp(0.6rem, calc(22rem / var(--rr-cells, 10)), 0.95rem);
+  font-weight: 900;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Your own cell, raised (by offset, not transform: see the top). */
+.rr-cell.is-you {
+  top: -8px;
+  z-index: 1;
+  border: 3px solid var(--bs-ink);
+  border-radius: 8px;
+  box-shadow: var(--bs-shadow-sm);
+}
+
+.rr-cell.is-lone { box-shadow: inset 0 0 0 4px var(--bs-pink); }
+
+/* The input: a divider to drag, nudged one cell by − and +. */
+.rr-bar--input {
+  margin-bottom: 30px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.rr-divider {
+  position: absolute;
+  top: -10px;
+  bottom: -10px;
+  width: 8px;
+  margin-left: -4px;
+  border-radius: 4px;
+  background: var(--bs-ink);
+  box-shadow: var(--bs-shadow-sm);
+  pointer-events: none;
+  transition: left 0.12s ease;
+}
+
+.rr-divider__handle {
+  position: absolute;
+  left: 50%;
+  bottom: -28px;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  border: var(--bs-line);
+  border-radius: 50%;
+  background: var(--bs-paper);
+  box-shadow: var(--bs-shadow-sm);
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.rr-divider__handle:focus-visible { outline: 4px solid var(--bs-yellow); outline-offset: 3px; }
+.rr-split--input:not(.is-set) .rr-divider { opacity: 0.5; }
+.rr-split--input.is-set .rr-divider__handle { background: var(--bs-pink); }
+
+.rr-pick { display: flex; align-items: center; gap: 12px; }
+
+.rr-pick__tally {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  font-weight: 900;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.rr-nudge {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border: var(--bs-line);
+  border-radius: 14px;
+  background: var(--bs-paper);
+  box-shadow: var(--bs-shadow-sm);
+  color: var(--bs-ink);
+  font-family: var(--bs-display);
+  font-size: 1.9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.rr-nudge:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--bs-ink); }
+.rr-nudge:focus-visible { outline: 4px solid var(--bs-yellow); outline-offset: 3px; }
+.rr-nudge:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* The counts that land under a revealed bar. */
+.rr-tally {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.rr-tally__side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+.rr-tally__side--b { flex-direction: row-reverse; text-align: right; }
+
+.rr-tally__num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 52px;
+  height: 52px;
+  padding: 0 8px;
+  border: var(--bs-line);
+  border-radius: 14px;
+  font-family: var(--bs-display);
+  font-size: 1.8rem;
+  animation: bs-boing 0.45s cubic-bezier(.2, 1.8, .4, 1) both;
+}
+
+.rr-tally__side--a .rr-tally__num { background: var(--bs-yellow); }
+.rr-tally__side--b .rr-tally__num { background: var(--bs-cyan); }
+.rr-tally__label { min-width: 0; font-weight: 900; overflow-wrap: anywhere; }
+.rr-split__note { margin: 12px 0 0; font-size: 0.85rem; opacity: 0.75; }
+
+/* ---------------------------------------------------------------- pins -- */
+
+.rr-pins {
+  --rr-pin-base: 14px;     /* readroom-common.js: PIN_BASE */
+  --rr-pin-step: 34px;     /* readroom-common.js: PIN_STEP */
+  position: relative;
+  margin: 0 2px;
+}
+
+/* A still, zero-width anchor at the guess; the sticker inside it moves. */
+.rr-pin {
+  position: absolute;
+  bottom: 0;
+  z-index: calc(20 - var(--rr-level, 0));
+  display: flex;
+  justify-content: center;
+  width: 0;
+}
+
+.rr-pin__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: bs-pop 0.4s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+
+.rr-pin__tag {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 84px;          /* readroom-common.js: PIN_WIDTH */
+  padding: 2px 8px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 10px;
+  background: var(--bs-paper);
+  box-shadow: var(--bs-shadow-sm);
+  line-height: 1.05;
+  transform: rotate(-5deg);
+}
+
+.rr-pin.is-tilt .rr-pin__tag { transform: rotate(5deg); }
+
+.rr-pin__name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.72rem;
+  font-weight: 900;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rr-pin__value { font-family: var(--bs-display); font-size: 1rem; }
+
+.rr-pin__stalk {
+  width: 4px;
+  height: calc(var(--rr-pin-base) + var(--rr-level, 0) * var(--rr-pin-step));
+  background: var(--bs-ink);
+}
+
+.rr-pin__dot {
+  width: 12px;
+  height: 12px;
+  margin-bottom: -6px;
+  border-radius: 50%;
+  background: var(--bs-ink);
+}
+
+.rr-pin.is-you .rr-pin__tag { background: var(--bs-yellow); }
+.rr-pin.is-reader .rr-pin__tag { background: var(--bs-green); }
+.rr-pin.is-bullseye .rr-pin__tag { background: var(--bs-pink); }
+
+/* Under a number line the pins hang down instead. */
+.rr-pins--below { margin-top: 8px; }
+.rr-pins--below .rr-pin { top: 0; bottom: auto; }
+.rr-pins--below .rr-pin__body { flex-direction: column-reverse; }
+.rr-pins--below .rr-pin__dot { margin: -6px 0 0; }
+
+/* --------------------------------------------------------- number line -- */
+
+.rr-scale { margin-top: 14px; }
+
+.rr-scale__plot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 150px;
+  padding-top: 46px;
+}
+
+.rr-scale__cols {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  align-items: end;
+  gap: 4px;
+  padding: 0 2px;
+  border-bottom: var(--bs-line);
+}
+
+.rr-col {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 3px;
+  min-width: 0;
+  padding-bottom: 4px;
+}
+
+.rr-stack {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  overflow: hidden;
+  border: 3px solid var(--bs-ink);
+  border-radius: 8px;
+  background: var(--bs-cyan);
+  animation: bs-pop 0.3s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+
+.bs--host .rr-stack { height: 30px; }
+.rr-scale__cols.is-compact .rr-stack { height: 11px; border-width: 2px; border-radius: 4px; }
+.rr-stack.is-you { background: var(--bs-yellow); box-shadow: var(--bs-shadow-sm); }
+.rr-stack.is-lone { background: var(--bs-pink); }
+
+.rr-stack__name {
+  max-width: 100%;
+  padding: 0 2px;
+  overflow: hidden;
+  font-size: 0.62rem;
+  font-weight: 900;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rr-col__count {
+  align-self: center;
+  font-family: var(--bs-display);
+  font-size: 1.1rem;
+  animation: bs-boing 0.45s cubic-bezier(.2, 1.8, .4, 1) both;
+}
+
+.rr-col__count.is-zero { opacity: 0.35; }
+
+/* The room's average: a tall ink marker with its value in a sticker. */
+.rr-avg {
+  position: absolute;
+  top: 36px;
+  bottom: -8px;
+  z-index: 2;
+  width: 6px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: var(--bs-ink);
+}
+
+.rr-avg__value {
+  position: absolute;
+  top: -36px;
+  left: -33px;
+  width: 72px;
+  padding: 2px 0;
+  border: 3px solid var(--bs-ink);
+  border-radius: 10px;
+  background: var(--bs-yellow);
+  box-shadow: var(--bs-shadow-sm);
+  font-family: var(--bs-display);
+  font-size: 1.3rem;
+  text-align: center;
+  animation: bs-pop 0.4s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+
+.rr-scale__nums {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0 2px;
+  list-style: none;
+  font-family: var(--bs-display);
+  font-size: 1.2rem;
+  text-align: center;
+}
+
+.rr-scale__ends,
+.rr-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 0.9rem;
+  font-weight: 900;
+}
+
+.rr-scale__avgline { margin: 10px 0 0; font-family: var(--bs-display); font-size: 1.2rem; text-align: center; }
+
+/* ---------------------------------------------------- answering (phone) -- */
+
+.rr-clockcard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0 18px;
+}
+
+.rr-clockcard .bs-label { margin: 0; }
+.rr-step { margin-top: 24px; }
+.rr-answer { margin-bottom: 4px; }
+
+/* Off a card, on the field. */
+.rr-numbers > .rr-ends { color: var(--bs-paper); }
+
+.rr-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rr-num {
+  aspect-ratio: 1;
+  border: var(--bs-line);
+  border-radius: 16px;
+  background: var(--bs-paper);
+  box-shadow: var(--bs-shadow-sm);
+  color: var(--bs-ink);
+  font-family: var(--bs-display);
+  font-size: clamp(1.4rem, 7vw, 2rem);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.rr-num.is-picked {
+  background: var(--bs-yellow);
+  box-shadow: 0 0 0 4px var(--bs-paper), 6px 6px 0 4px var(--bs-ink);
+  transform: rotate(-3deg) scale(1.06);
+}
+
+.rr-num:focus-visible { outline: 4px solid var(--bs-yellow); outline-offset: 3px; }
+
+.rr-slide { margin-top: 4px; }
+.rr-slide .rr-pick { margin-top: 14px; }
+.rr-slide__value { text-align: center; }
+.rr-guess { min-width: 3.2em; font-size: 2rem; text-align: center; background: var(--bs-yellow); }
+.rr-slide:not(.is-set) .rr-guess { background: var(--bs-paper); }
+
+.rr-slider {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  margin: 0;
+  border: var(--bs-line);
+  border-radius: 999px;
+  background: var(--bs-paper);
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.rr-slider::-webkit-slider-thumb {
+  width: 34px;
+  height: 34px;
+  border: var(--bs-line);
+  border-radius: 50%;
+  background: var(--bs-yellow);
+  box-shadow: var(--bs-shadow-sm);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.rr-slider::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border: var(--bs-line);
+  border-radius: 50%;
+  background: var(--bs-yellow);
+  box-shadow: var(--bs-shadow-sm);
+}
+
+.rr-slider:focus-visible { outline: 4px solid var(--bs-yellow); outline-offset: 4px; }
+
+/* The Double: a toggle that says it is on in words as well as colour. */
+.rr-double {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 18px;
+  border: var(--bs-line);
+  border-radius: var(--bs-radius);
+  background: var(--bs-paper);
+  box-shadow: var(--bs-shadow);
+  color: var(--bs-ink);
+  font-family: var(--bs-display);
+  font-size: 1.3rem;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.rr-double[aria-pressed="true"] { background: var(--bs-pink); transform: rotate(-1deg); }
+.rr-double[aria-pressed="true"] .rr-double__text::before { content: "✓ "; }
+.rr-double:focus-visible { outline: 4px solid var(--bs-yellow); outline-offset: 4px; }
+.rr-double:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.rr-double__left {
+  flex: none;
+  padding: 4px 10px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 10px;
+  background: var(--bs-yellow);
+  font-size: 1rem;
+  transform: rotate(4deg);
+}
+
+/* Locked in: your answer and your guess, back to you. */
+.rr-lockcard { margin-top: 18px; }
+
+.rr-lockcard__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 0;
+}
+
+.rr-lockcard__what { flex: none; font-size: 0.85rem; letter-spacing: 1px; text-transform: uppercase; }
+.rr-lockcard__val { min-width: 0; font-family: var(--bs-display); font-size: 1.4rem; text-align: right; overflow-wrap: anywhere; }
+
+.rr-lockcard__double {
+  display: inline-block;
+  margin: 12px 0 0;
+  padding: 4px 10px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 10px;
+  background: var(--bs-pink);
+  font-family: var(--bs-display);
+  transform: rotate(-3deg);
+}
+
+.rr-note {
+  margin: 18px 0;
+  padding: 10px 14px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 14px;
+  background: var(--bs-yellow);
+  font-size: 0.95rem;
+}
+
+.rr-void { margin-top: 14px; text-align: center; }
+.rr-void p { margin: 0; font-size: 1.1rem; }
+
+/* ------------------------------------------------------------- results -- */
+
+.rr-results { margin-top: 22px; }
+
+.rr-results__list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rr-results__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 10px 12px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 12px;
+  background: var(--bs-paper);
+}
+
+.rr-results__item.is-you { background: var(--bs-yellow); box-shadow: var(--bs-shadow-sm); }
+.rr-results__name { font-family: var(--bs-display); font-size: 1.2rem; overflow-wrap: anywhere; }
+.rr-results__guess { font-size: 0.9rem; text-align: right; }
+.rr-results__line { grid-column: 1 / -1; font-size: 0.95rem; }
+
+.rr-results__badges {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 0;
+}
+
+.rr-results__badges--center { justify-content: center; margin-top: 12px; }
+
+.rr-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 8px;
+  background: var(--bs-paper);
+  font-family: var(--bs-display);
+  font-size: 0.95rem;
+  letter-spacing: 1px;
+  animation: bs-spin-in 0.5s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+
+.rr-badge--bullseye { background: var(--bs-pink); }
+.rr-badge--mind-reader { background: var(--bs-green); }
+.rr-badge--lone-voice { background: var(--bs-orange); }
+
+/* ------------------------------------------------- your prompts (lobby) -- */
+
+.rr-lobbycount { margin: 0 0 8px; text-align: center; }
+.rr-lobbycount__num { background: var(--bs-yellow); }
+
+.rr-write { display: grid; gap: 8px; margin-top: 18px; }
+.rr-write .bs-label { margin: 6px 0 0; }
+.rr-write__q { font-size: 1.3rem; resize: none; }
+.rr-write__row { display: flex; align-items: center; gap: 10px; }
+.rr-write__side { flex: 1; min-width: 0; padding: 10px 12px; font-size: 1.2rem; }
+
+.rr-kindpick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+
+.rr-kindpick__btn {
+  padding: 10px;
+  border: var(--bs-line);
+  border-radius: 14px;
+  background: var(--bs-paper);
+  box-shadow: var(--bs-shadow-sm);
+  color: var(--bs-ink);
+  font-family: var(--bs-display);
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.rr-kindpick__btn[aria-pressed="true"] { transform: rotate(-2deg); }
+.rr-kindpick__btn[aria-pressed="true"]::before { content: "✓ "; }
+.rr-kindpick__btn--split[aria-pressed="true"] { background: var(--bs-yellow); }
+.rr-kindpick__btn--scale[aria-pressed="true"] { background: var(--bs-cyan); }
+.rr-kindpick__btn:focus-visible { outline: 4px solid var(--bs-yellow); outline-offset: 3px; }
+.rr-kindpick__hint { margin: 0; font-size: 0.9rem; }
+
+.rr-mine { margin-top: 18px; }
+.rr-mine__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rr-mine__head .bs-label { margin: 0; }
+.rr-mine__note { margin: 12px 0 0; font-size: 0.9rem; }
+.rr-mine__foot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.rr-btn--quiet { background: var(--bs-paper); }
+
+/* --------------------------------------------------------- the host -- */
+
+.rr-rounds { display: grid; gap: 8px; margin: 6px 0 20px; }
+.rr-rounds__row { display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+.rr-rounds__num {
+  min-width: 3ch;
+  font-family: var(--bs-display);
+  font-size: clamp(2.6rem, 12vw, 3.4rem);
+  line-height: 1;
+  text-align: center;
+}
+
+.rr-rounds__step { min-width: 52px; background: var(--bs-paper); }
+
+.rr-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0 0 20px;
+}
+
+.rr-toggle__text { min-width: 0; }
+
+.rr-toggle__btn {
+  flex: none;
+  min-width: 84px;
+  padding: 10px 16px;
+  border: var(--bs-line);
+  border-radius: 999px;
+  background: var(--bs-paper);
+  box-shadow: var(--bs-shadow-sm);
+  color: var(--bs-ink);
+  font-family: var(--bs-display);
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.rr-toggle__btn[aria-pressed="true"] { background: var(--bs-pink); }
+.rr-toggle__btn:focus-visible { outline: 4px solid var(--bs-yellow); outline-offset: 3px; }
+
+.rr-hostclock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.rr-hostclock .bs-btn { margin-top: 0; }
+
+/* The host's review of the bank. */
+.rr-review { margin-top: 18px; }
+.rr-review__count { font-weight: 900; }
+
+.rr-review__filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.rr-review__filter input,
+.rr-review__hide input { width: 22px; height: 22px; accent-color: var(--bs-ink); }
+
+.rr-review__add { margin: 6px 0 16px; }
+.rr-review__addhead { margin-bottom: 10px; font-weight: 900; cursor: pointer; }
+.rr-review__list { display: grid; gap: 16px; }
+
+.rr-review__item {
+  padding: 16px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 16px;
+  background: var(--bs-paper);
+  animation: bs-pop 0.3s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+
+.rr-review__item.is-todo { border-style: dashed; }
+.rr-review__meta { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.rr-review__meta .rr-kind { padding: 2px 8px; font-size: 0.8rem; }
+.rr-review__source { font-size: 0.8rem; letter-spacing: 1px; text-transform: uppercase; opacity: 0.75; }
+
+.rr-review__q {
+  margin: 0;
+  font-family: var(--bs-display);
+  font-size: 1.3rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.rr-review__tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+.rr-tagbtn {
+  padding: 8px 14px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 999px;
+  background: var(--bs-paper);
+  box-shadow: var(--bs-shadow-sm);
+  color: var(--bs-ink);
+  font-family: var(--bs-body);
+  font-size: 0.95rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.rr-tagbtn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--bs-ink); }
+.rr-tagbtn:focus-visible { outline: 3px solid var(--bs-yellow); outline-offset: 2px; }
+.rr-tagbtn[aria-pressed="true"] { transform: rotate(-2deg); }
+.rr-tagbtn[aria-pressed="true"]::before { content: "✓ "; }
+.rr-tagbtn--fascinating[aria-pressed="true"] { background: var(--bs-green); }
+.rr-tagbtn--mid[aria-pressed="true"] { background: var(--bs-cyan); }
+.rr-tagbtn--bland[aria-pressed="true"] { background: var(--bs-yellow); }
+.rr-tagbtn--out[aria-pressed="true"] { background: var(--bs-pink); }
+
+.rr-review__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+  margin-top: 14px;
+}
+
+.rr-review__hide { display: inline-flex; align-items: center; gap: 8px; font-weight: 900; cursor: pointer; }
+.rr-review__edited { font-size: 0.85rem; font-weight: 900; opacity: 0.75; }
+.rr-review__actions { display: flex; gap: 8px; margin-left: auto; }
+.rr-review__form { display: grid; gap: 8px; }
+.rr-review__form .bs-label { margin: 6px 0 0; }
+.rr-review__form .bs-field { width: 100%; font-size: 1.15rem; resize: vertical; }
+
+/* ---------------------------------------------------- reduced motion -- */
+
+/* toon.css already stops every animation and transition; these are the
+   tilts that would otherwise read as motion frozen halfway. */
+@media (prefers-reduced-motion: reduce) {
+  .rr-num.is-picked,
+  .rr-double[aria-pressed="true"],
+  .rr-kindpick__btn[aria-pressed="true"],
+  .rr-tagbtn[aria-pressed="true"] { transform: none; }
+}

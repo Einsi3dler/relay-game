@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6a3cf5">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Read the Room host</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap">
+  <link rel="stylesheet" href="/static/toon.css">
+  <link rel="stylesheet" href="/static/party.css">
+  <link rel="stylesheet" href="/static/readroom.css">
+</head>
+<body class="bs bs--host">
+
+  <header class="bs-bar">
+    <a class="bs-logo" href="/" aria-label="Back to all games">
+      <span class="bs-logo__top">READ THE</span>
+      <span class="bs-logo__bottom">ROOM</span>
+    </a>
+    <div class="bs-bar__end">
+      <span id="mute-slot"></span>
+      <span class="bs-chip">Host</span>
+    </div>
+  </header>
+
+  <!-- Three parts, as on the phone: the middle one (a reveal) is kept
+       between snapshots so it doesn't replay whenever somebody reconnects. -->
+  <main class="bs-main" id="host">
+    <div id="host-top"><p class="bs-sub bs-sub--center">Opening the room...</p></div>
+    <div id="host-middle"></div>
+    <div id="host-bottom"></div>
+  </main>
+
+  <!-- Outside #host so it survives every redraw. Filled by readroomhost.js. -->
+  <section class="bs-main bs-main--tail" id="panels"></section>
+
+  <div class="bs-toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/static/party-common.js"></script>
+  <script src="/static/readroom-common.js"></script>
+  <script src="/static/readroomhost.js"></script>
+</body>
+</html>

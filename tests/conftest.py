@@ -53,3 +53,21 @@ def _bullshit_roster_in_memory():
         os.environ.pop("RELAY_BULLSHIT_DB", None)
     else:
         os.environ["RELAY_BULLSHIT_DB"] = previous
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _party_seats_in_memory():
+    """The same again for the party games (backend/partyseats.py): each keeps
+    its seats and prompts in var/<slug>.db unless RELAY_<SLUG>_DB says
+    otherwise. A SeatStore reads the variable when it connects, so setting it
+    for the session is enough to keep every test run off the real files."""
+    names = ("RELAY_HIVEMIND_DB", "RELAY_READROOM_DB", "RELAY_SHORTFUSE_DB")
+    previous = {name: os.environ.get(name) for name in names}
+    for name in names:
+        os.environ[name] = ":memory:"
+    yield
+    for name, value in previous.items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
