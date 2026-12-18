@@ -491,3 +491,85 @@ BS_PERK_POINTS = {
     "pickpocket": 3,
     "forbidden_words": 2,     # per slip
 }
+
+# --- PARTY GAMES: what Hive Mind, Read the Room and Short Fuse share ---------
+# (docs/PARTY_GAMES.md). The prompt bank reuses Bullshit Quiz's four review
+# tags and weights on purpose, so a host who has tagged one bank has tagged
+# them all. Deck tags say whether a built-in prompt is fit for any room.
+PARTY_TAGS = BS_TAGS
+PARTY_TAG_WEIGHTS = BS_TAG_WEIGHTS
+PARTY_DECK_TAGS = ("family", "spicy")
+
+# --- HIVE MIND (docs/HIVE_MIND.md) -------------------------------------------
+# Scoring settled by the owner, 18 December 2026 (HIVE_MIND.md §0): one answer
+# each; an answer nobody else wrote is worth HM_UNIQUE_POINTS, and every other
+# player who wrote it takes HM_SHARE_PENALTY off for each of them, down to 0;
+# the biggest group (the hive) also scores one point per player in it.
+HM_MIN_PLAYERS = 3
+HM_MAX_PLAYERS = 30
+HM_ANSWER_MAX = 40
+HM_PROMPT_MAX = 100
+HM_PROMPTS_PER_PLAYER = 2      # optional, reviewed blind
+HM_ANSWER_SECONDS = 30
+HM_EXTEND_SECONDS = 15         # the host's "+15 s"
+HM_ROUNDS_DEFAULT = 12
+HM_ROUNDS_MAX = 40
+HM_UNIQUE_POINTS = 10
+HM_SHARE_PENALTY = 2           # 10, 8, 6, 4, 2, then 0 from six players
+HM_FINAL_MULTIPLIER = 2
+HM_FUZZY_MIN_LENGTH = 4        # shorter answers only ever match exactly
+HM_FUZZY_LONG_LENGTH = 8       # from here, two typos still match
+HM_REVEAL_STEP_SECONDS = 1.2
+HM_GRACE_SECONDS = 30
+HM_UNDO_SECONDS = 10
+HM_CODE_LENGTH = 4
+HM_TICK_SECONDS = 0.5
+
+# --- READ THE ROOM (docs/READ_THE_ROOM.md) -----------------------------------
+RR_MIN_PLAYERS = 3
+RR_MAX_PLAYERS = 30
+RR_PROMPT_MAX = 100
+RR_SIDE_MAX = 30
+RR_PROMPTS_PER_PLAYER = 2      # optional, reviewed blind
+RR_ANSWER_SECONDS = 40
+RR_EXTEND_SECONDS = 15
+RR_ROUNDS_DEFAULT = 12
+RR_ROUNDS_MAX = 40
+RR_MAX_POINTS = 10
+RR_BULLSEYE_BONUS = 5
+RR_SCALE_COST_PER_POINT = 2    # a whole point off costs 2, so a half-point costs 1
+RR_DOUBLES = 2
+RR_FINAL_MULTIPLIER = 2
+RR_OUTLIER_GAP = 4
+RR_GRACE_SECONDS = 30
+RR_UNDO_SECONDS = 10
+RR_CODE_LENGTH = 4
+RR_TICK_SECONDS = 0.5
+
+# --- SHORT FUSE (docs/SHORT_FUSE.md) -----------------------------------------
+SF_MIN_PLAYERS = 2
+SF_MAX_PLAYERS = 30
+SF_ROUNDS_DEFAULT = 3
+SF_LIVES = 2
+SF_LIVES_MAX = 3
+SF_PLAYERS_PER_BOMB = 6
+SF_STAGES = (                  # (starts at second, fuse range in s, letters mix)
+    (0, (15, 30), {"easy": 1.0}),
+    (90, (10, 22), {"easy": 0.5, "medium": 0.5}),
+    (180, (6, 14), {"medium": 0.5, "hard": 0.5}),
+)
+SF_STAGE_NAMES = ("Slow burn", "Burning", "SHORT FUSE")
+SF_MIN_HOLD_SECONDS = 4
+SF_BOOM_SECONDS = 2
+SF_PROMPT_LENGTHS = (2, 3)
+SF_PROMPT_MIN_SOLUTIONS = 50
+SF_WORD_MAX = 30
+SF_SPARK_SIZE = 8
+SF_SPARK_EXCLUDE = "jqxz"
+SF_GHOST_BET_POINTS = 3
+SF_TRIES_PER_SECOND = 5
+SF_TYPING_HZ = 10
+SF_TICK_SECONDS = 0.1          # a fuse is checked ten times a second
+SF_GRACE_SECONDS = 30
+SF_UNDO_SECONDS = 10
+SF_CODE_LENGTH = 4
