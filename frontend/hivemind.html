@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6a3cf5">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Hive Mind</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap">
+  <link rel="stylesheet" href="/static/toon.css">
+  <link rel="stylesheet" href="/static/party.css">
+  <link rel="stylesheet" href="/static/hivemind.css">
+</head>
+<body class="bs">
+
+  <header class="bs-bar">
+    <a class="bs-logo" href="/" aria-label="Back to all games">
+      <span class="bs-logo__top">HIVE</span>
+      <span class="bs-logo__bottom">MIND</span>
+    </a>
+    <div class="bs-bar__end">
+      <span id="mute-slot"></span>
+      <span class="bs-chip" id="me-chip" hidden></span>
+    </div>
+  </header>
+
+  <main class="bs-main">
+
+    <!-- ----------------------------------------------------- loading --- -->
+    <section class="bs-stage" id="stage-loading">
+      <p class="bs-sub bs-sub--center">Finding your seat...</p>
+    </section>
+
+    <!-- ---------------------------------------------------- sign in --- -->
+    <section class="bs-stage" id="stage-signin" hidden>
+      <h1 class="bs-title">Sign in to play</h1>
+      <p class="bs-sub">Hive Mind runs on your Game Night account, so you can pick your seat back up from any device.</p>
+      <div class="bs-card bs-card--actions">
+        <a class="bs-btn bs-btn--go" id="signin-go" href="/login">Sign in</a>
+        <a class="bs-btn bs-btn--ghost" id="signup-go" href="/signup">Make an account</a>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------- join --- -->
+    <section class="bs-stage" id="stage-join" hidden>
+      <h1 class="bs-title">Join tonight's game</h1>
+      <p class="bs-sub" id="join-sub">Type the code the host shared in the group chat.</p>
+      <form class="bs-card bs-join" id="join-form">
+        <label class="bs-label" for="join-code">Join code</label>
+        <input class="bs-field bs-join__code" id="join-code" name="code" type="text"
+               maxlength="8" autocomplete="off" autocapitalize="characters"
+               spellcheck="false" placeholder="K7QM" required>
+        <p class="bs-error" id="join-error" aria-live="polite"></p>
+        <button class="bs-btn bs-btn--go" type="submit">Join</button>
+      </form>
+    </section>
+
+    <!-- ----------------------------------------------- started late --- -->
+    <section class="bs-stage" id="stage-late" hidden>
+      <h1 class="bs-title">The game has started.</h1>
+      <p class="bs-sub">It started before you joined, so there's no seat for you in this one. Catch the next game night.</p>
+    </section>
+
+    <!-- ------------------------------------------------------ lobby --- -->
+    <section class="bs-stage" id="stage-lobby" hidden>
+      <div class="bs-burst" aria-hidden="true">
+        <span>YOU'RE IN!</span>
+      </div>
+      <h1 class="bs-title bs-title--center">You're in.</h1>
+      <p class="bs-sub bs-sub--center">The host starts the game when everyone's here.</p>
+      <div class="hm-lobbyhead">
+        <span class="bs-sticker" id="here-sticker">1 player in</span>
+      </div>
+      <div class="bs-card hm-prompts">
+        <span class="bs-label">Write a prompt or two</span>
+        <p class="hm-prompts__note">Optional. The host picks the best; nobody sees who wrote them.</p>
+        <div id="prompt-slots"></div>
+      </div>
+    </section>
+
+    <!-- -------------------------------------------------- answering --- -->
+    <!-- Built once and updated in place: other people's saves arrive every
+         few seconds, and a redraw would close the keyboard mid-word. -->
+    <section class="bs-stage" id="stage-answer" hidden>
+      <div class="bs-head">
+        <span class="bs-sticker" id="answer-round">Round 1</span>
+        <span class="bs-sticker hm-final" id="answer-final" hidden></span>
+      </div>
+      <div class="bs-card bs-card--prompt hm-promptcard">
+        <div class="hm-promptcard__top">
+          <span class="bs-label" id="answer-prompt-label">The prompt</span>
+          <span id="answer-clock"></span>
+        </div>
+        <p class="hm-prompt" id="answer-prompt"></p>
+      </div>
+      <div class="bs-card hm-answer">
+        <label class="bs-label" for="answer-field">Your answer</label>
+        <div class="hm-answer__row">
+          <input class="bs-field hm-answer__field" id="answer-field" type="text"
+                 maxlength="40" autocomplete="off" enterkeyhint="done">
+          <span class="hm-saved" id="answer-saved" hidden>
+            <span aria-hidden="true">✓</span><span class="hm-sr">Saved</span>
+          </span>
+        </div>
+        <p class="bs-error" id="answer-error" aria-live="polite"></p>
+        <p class="hm-answer__hint">It saves as you type. One answer: go where nobody else will, or where everybody will.</p>
+      </div>
+      <button class="bs-btn bs-btn--go" id="answer-done" type="button">Done</button>
+      <div id="answer-meter"></div>
+    </section>
+
+    <!-- -------------------------------------------------------- game --- -->
+    <section class="bs-stage" id="stage-game" hidden></section>
+
+  </main>
+
+  <div class="bs-toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/static/party-common.js"></script>
+  <script src="/static/hivemind-common.js"></script>
+  <script src="/static/hivemind.js"></script>
+</body>
+</html>
