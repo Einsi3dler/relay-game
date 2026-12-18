@@ -20,7 +20,7 @@ later in the document disagree, this section wins.**
 | What scores | **Uniqueness.** An answer nobody else wrote is worth `HM_UNIQUE_POINTS` (10). Every other player in your group takes `HM_SHARE_PENALTY` (2) off, for each of you: two of you score 8 each, three score 6, then 4, 2, and 0 from six players up. |
 | The hive | **The most common answer also scores by the original rule**: one point per player in its group, *on top of* its uniqueness points. Only a group of two or more can be the hive; groups tied for biggest are all the hive. Confirmed by the owner: in addition, not instead. |
 | The final round | **Counts double** (`HM_FINAL_MULTIPLIER`), as drafted. |
-| Matching | **Fuzzy matching groups answers on its own**, typos included. Two different real words are never merged automatically (`beer` and `bear`); near spellings of one word (`yoghurt` and `yogurt`) are suggested to the host instead. §5.2 |
+| Matching | **Fuzzy matching groups answers on its own**, typos included. Two different real words are never merged automatically (`beer` and `bear`). Owner, 18 December 2026: near spellings of one word merge on their own (`yoghurt` and `yogurt`). §5.2 |
 | Spelling | **A basic dictionary is part of matching** (ENABLE, through `backend/wordlist.py`): it tells a typo from a real word, picks the spelling a group is shown under, and marks answers it does not know. |
 | Right and wrong | **The host decides**, the easy way: **every answer counts unless the host strikes it.** The sort screen marks answers worth a look (a word the dictionary does not know) so the host checks those, not all twenty. Proper nouns are not in the dictionary, so a mark means "look", never "wrong". |
 
@@ -197,36 +197,58 @@ alphabetical order, in two steps.
    letters-only key are always one answer: `Mushrooms` and `mushroom`,
    `ice cream` and `icecream`, `glass` and `glasses`. This sometimes
    over-groups (`news` and `new`); the host splits those.
-2. **Typos.** Two spellings are a typo apart when their keys are within the
-   allowed Damerau-Levenshtein distance (an insertion, a deletion, a
-   substitution or a swap of neighbours each count one). The shorter answer's
-   letters-only length sets the allowance: none below `HM_FUZZY_MIN_LENGTH`
-   (4) letters, one below `HM_FUZZY_LONG_LENGTH` (8), two from there. The
-   numbers in them must also be the same. So `mushrom` joins `mushroom` and
-   `burna boi` joins `burna boy`, but `cat` and `cot` stay apart, and so do
-   `iphone 15` and `iphone 16`.
+2. **Near pairs.** Two spellings are near in either of two ways.
+   - **A typo apart, and not two real words.** Their keys are within the
+     allowed Damerau-Levenshtein distance (an insertion, a deletion, a
+     substitution or a swap of neighbours each count one). The shorter
+     answer's letters-only length sets the allowance: none below
+     `HM_FUZZY_MIN_LENGTH` (4) letters, one below `HM_FUZZY_LONG_LENGTH` (8),
+     two from there. So `mushrom` joins `mushroom` and `burna boi` joins
+     `burna boy`, but `cat` and `cot` stay apart.
+   - **Two spellings of one word**, even when both are real words (the
+     owner, 18 December 2026). Either one letter in or out inside the word,
+     not at either end (`yoghurt`/`yogurt`, `colour`/`color`,
+     `peperoni`/`pepperoni`, `travelling`/`traveling`,
+     `judgement`/`judgment`), or the British `re` for the American `er` at the
+     end of a word (`centre`/`center`, `theatre`/`theater`, `metre`/`meter`,
+     `fibre`/`fiber`). Both words need at least `HM_SUGGEST_MIN_LENGTH` (5)
+     letters. It is checked between keys, so `centres` meets `center` too.
 
-   **Two different real words are never merged on their own**, however close:
-   `beer` and `bear`, `plane` and `planet`, `yoghurt` and `yogurt`.
+   Either way, the numbers in the two must be the same, so `iphone 15` and
+   `iphone 16` stay apart.
 
-Typo merges go closest pair first, ties alphabetically, and two groups join
-only when *every* pair across them is a typo apart and not two real words.
-This is the **chain guard**. Without it, `planr` could pull `plane` and
-`plant` into one group, or a run of drifting typos could chain different names
-together. The price is that a spelling two typos from one member of a group
-stays out of it: of `wizkid`, `wizkd` and `whizkid`, the first and last join,
-and `wizkd` is suggested instead.
+**Other real words are never merged on their own**, however close: a changed
+letter (`beer`/`bear`, `plant`/`plane`, `night`/`light`, `grey`/`gray`),
+letters added at an end (`plane`/`planet`, `range`/`orange`), or any other
+swap of neighbours (`dairy`/`diary`, `angel`/`angle`, `trial`/`trail`,
+`causal`/`casual`). Those are usually different words.
+
+**The known cost.** A few different words are also one inner letter apart,
+and they merge as if they were two spellings: `planet` and `plant`, `choose`
+and `chose`, `desert` and `dessert`, `money` and `monkey`. The host's
+**Split** undoes it (§8). The sort screen shows every spelling a merged chip
+holds, so the room sees the merge happen and can shout.
+
+Near pairs merge closest first, ties alphabetically, and two groups join only
+when *every* pair across them is near. This is the **chain guard**. Without
+it, `planr` could pull `plane` and `plant` into one group, `planet` could
+bring `plane` along when it joins `plant`, or a run of drifting typos could
+chain different names together. With it, `plane`, `planet` and `plant` end
+as two groups, `plane` and `planet + plant`. The price is that a spelling two
+typos from one member of a group stays out of it: of `wizkid`, `wizkd` and
+`whizkid`, the first and last join, and `wizkd` is suggested instead.
 
 The grouping sees only the set of distinct spellings. It comes out the same
 whatever order the answers arrived in and however many people wrote each.
 
-**Suggestions.** Near pairs the grouping did not merge are offered to the host
-as a one-tap merge: "yoghurt + yogurt? **Merge**". A wrong one sits on the
+**Suggestions.** Some near pairs the grouping did not merge are offered to the
+host as a one-tap merge: "casual + causal? **Merge**". A wrong one sits on the
 shared screen, so they are kept conservative:
 
-- One edit apart, the way two spellings of one word are: a letter in or out
-  inside the word (`yoghurt`/`yogurt`, `colour`/`color`), or two neighbours
-  swapped (`theatre`/`theater`).
+- One edit apart the way two spellings of one word can be: a letter in or out
+  inside the word, or two neighbours swapped. In practice, with the spelling
+  variants already merged, what is left is the swaps (`casual`/`causal`,
+  `trial`/`trail`) and typos the chain guard kept out (`wizkd`).
 - Never a changed letter (`plant`/`plane`, `night`/`light`), and never letters
   added at an end (`plane`/`planet`, `range`/`orange`). That is how different
   words neighbour each other.
@@ -236,8 +258,8 @@ shared screen, so they are kept conservative:
 - Never a merge that would put two real words together that are not a
   suggestion themselves.
 
-A suggestion can still be wrong (`dairy`/`diary`). It is only an offer, and
-the host can ignore it.
+A swap is as often two words as one (`dairy`/`diary`, `angel`/`angle`). A
+suggestion is only an offer, and the host can ignore it.
 
 **Marks.** A group where no spelling is real is marked **worth a look**. A
 mark means "check this one", never "wrong": names are not in the dictionary
@@ -415,7 +437,7 @@ Everything is drawn from toon components (PARTY_GAMES.md §3). The header is
 | Lobby | The join card (`.bs-joincard`: code, link, Copy), the roster chips, **Rounds tonight**, **Spicy prompts**, the folded review, **Start the game**. |
 | Prompt | The prompt as the title, the FINAL ×2 sticker in the last round, **Skip** and **Open answers**. |
 | Answering | The prompt, the big clock (`.bs-clock--big`), and **the honeycomb meter**: one hexagon per player with their name. It is hollow until they save an answer, half-filled once they have, and filled yellow with a tick when they press Done. **+15 s**, **Close now**. |
-| Sorting | The suggestions row ("yoghurt + yogurt? **Merge**"), the chips in a wrap, **Undo** and **Reveal**. A merged chip shows its spellings stacked, each one tappable to split it out. A struck chip is crossed out and faded. A marked chip carries a "Worth a look" sticker, so the mark is not colour alone. |
+| Sorting | The suggestions row ("casual + causal? **Merge**"), the chips in a wrap, **Undo** and **Reveal**. A merged chip shows its spellings stacked, each one tappable to split it out. A struck chip is crossed out and faded. A marked chip carries a "Worth a look" sticker, so the mark is not colour alone. |
 | Reveal | Lone answers as a scatter of single cells, then the combs: a row of hexagons per group, one per player with their name, its label in a sticker. The hive lands with the burst **THE HIVE SAYS: MILK**, or **THE HIVE IS SPLIT** when groups tie. Then the leaderboard and **Next round**. |
 | Final | The standings, the burst, **New game night**. |
 
@@ -521,18 +543,19 @@ Twelve players, prompt "Name a dairy product".
 
 The sort screen shows, alphabetically and without counts: `asdf`, `butter`,
 `cheese`, `coke`, `cream`, `halloumi`, `ice cream` (with `icecream` stacked
-under it, because they share a letters-only form), `milk`, `yoghurt` and
-`yogurt`. `asdf` and `halloumi` are marked worth a look. The suggestions row
-offers "yoghurt + yogurt? **Merge**".
+under it, because they share a letters-only form), `milk`, and `yoghurt`
+(with `yogurt` stacked under it: one letter inside the word apart, so two
+spellings of one word). `asdf` and `halloumi` are marked worth a look. There
+are no suggestions.
 
-The host merges the yoghurts. They look at `halloumi` and keep it: it is a
-cheese, and the dictionary just does not know it. They strike `asdf`, and
-strike `coke` too, which carries no mark because "coke" is a word. `cream`
-and `ice cream` stay apart after the room shouts about it.
+The host looks at `halloumi` and keeps it: it is a cheese, and the
+dictionary just does not know it. They strike `asdf`, and strike `coke` too,
+which carries no mark because "coke" is a word. `cream` and `ice cream` stay
+apart after the room shouts about it.
 
-Three groups of two now tie for biggest: ice cream, milk and yoghurt. All
-three are the hive, and each of their six players scores 8 + 2 = 10. Butter,
-Cheese, cream and halloumi score 10 each. Chi and Kai score 0. The merged
+Three groups of two tie for biggest: ice cream, milk and yoghurt. All three
+are the hive, and each of their six players scores 8 + 2 = 10. Butter,
+Cheese, cream and halloumi score 10 each. Chi and Kai score 0. The yoghurt
 group is labelled "yoghurt": each spelling was written once, and Hal saved
 first.
 
@@ -578,7 +601,7 @@ HM_SHARE_PENALTY = 2           # 10, 8, 6, 4, 2, then 0 from six players
 HM_FINAL_MULTIPLIER = 2
 HM_FUZZY_MIN_LENGTH = 4        # shorter answers only ever match exactly
 HM_FUZZY_LONG_LENGTH = 8       # from here, two typos still match
-HM_SUGGEST_MIN_LENGTH = 5      # shorter real words are never suggested as merges
+HM_SUGGEST_MIN_LENGTH = 5      # shorter real words never merge as spellings or get suggested
 HM_REVEAL_STEP_SECONDS = 1.2
 HM_GRACE_SECONDS = 30
 HM_UNDO_SECONDS = 10
@@ -597,8 +620,12 @@ The deck's tags come from `PARTY_DECK_TAGS` and the review tags from
       `jalapeño`, `the Beatles`, `cheeses`, `boxes`, `glasses` and `berries`
       cases.
 - [x] `mushrom` joins `mushroom`, `burna boi` joins `burna boy` and
-      `icecream` joins `ice cream`; `beer` and `bear` stay apart and are not
-      suggested; `yoghurt` and `yogurt` stay apart and are suggested.
+      `icecream` joins `ice cream`; `yoghurt`/`yogurt`, `peperoni`/`pepperoni`,
+      `colour`/`color` and `centre`/`center` merge on their own;
+      `angel`/`angle` and `dairy`/`diary` are only suggested; `beer`/`bear`,
+      `plant`/`plane` and `plane`/`planet` stay apart and are not suggested.
+- [x] The chain guard: a typo or a spelling variant never pulls two
+      unrelated real words into one group.
 - [x] The points table of §0, the hive (ties included), struck answers and
       the final round's ×2 are tested.
 - [x] Merge, split, strike and undo are all reversible until the reveal, and

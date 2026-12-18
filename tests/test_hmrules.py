@@ -149,8 +149,39 @@ def test_plurals_join_their_singular():
 
 def test_two_real_words_stay_apart():
     assert grouped("beer", "bear") == (("bear",), ("beer",))
-    assert grouped("yoghurt", "yogurt") == (("yoghurt",), ("yogurt",))
-    assert grouped("plane", "planet") == (("plane",), ("planet",))
+    assert grouped("plant", "plane") == (("plane",), ("plant",))     # a letter changed
+    assert grouped("night", "light") == (("light",), ("night",))
+    assert grouped("grey", "gray") == (("gray",), ("grey",))
+    assert grouped("plane", "planet") == (("plane",), ("planet",))   # added at the end
+    assert grouped("range", "orange") == (("orange",), ("range",))   # added at the start
+
+
+@pytest.mark.parametrize("one, other", [
+    ("yoghurt", "yogurt"), ("peperoni", "pepperoni"), ("colour", "color"),
+    ("travelling", "traveling"), ("judgement", "judgment"),
+    ("centre", "center"), ("theatre", "theater"), ("metre", "meter"), ("fibre", "fiber"),
+    ("centres", "center"), ("theatre tickets", "theater ticket"),
+])
+def test_two_spellings_of_one_word_merge_on_their_own(one, other):
+    assert wordlist.is_word(one.split()[0]) and wordlist.is_word(other.split()[0])
+    assert len(grouped(one, other)) == 1
+    assert hmrules.suggestions(grouped(one, other)) == ()
+
+
+@pytest.mark.parametrize("one, other", [
+    ("planet", "plant"), ("choose", "chose"), ("desert", "dessert"), ("money", "monkey"),
+])
+def test_the_known_cost_some_different_words_merge_too(one, other):
+    # One inner letter apart, like a spelling: the host splits these (§5.2).
+    assert len(grouped(one, other)) == 1
+
+
+def test_a_swap_is_only_suggested():
+    for one, other in (("angel", "angle"), ("dairy", "diary"), ("trial", "trail"),
+                       ("causal", "casual")):
+        groups = grouped(one, other)
+        assert len(groups) == 2
+        assert hmrules.suggestions(groups) == (tuple(sorted((one, other))),)
 
 
 def test_short_answers_only_match_exactly():
@@ -170,6 +201,16 @@ def test_the_chain_guard_never_joins_two_real_words_through_a_typo():
     assert not any({"plane", "plant"} <= set(g) for g in groups)
 
 
+def test_the_chain_guard_never_joins_two_real_words_through_a_variant():
+    # planet and plant are one inner letter apart and merge; plane is not
+    # near plant (a letter changed) or planet (a letter added at the end).
+    assert grouped("plane", "planet", "plant") == (("plane",), ("planet", "plant"))
+    # beanch is a variant of both beach and bench, which are different words.
+    groups = grouped("beach", "beanch", "bench")
+    assert not any({"beach", "bench"} <= set(g) for g in groups)
+    assert hmrules.suggestions(groups) == ()
+
+
 def test_the_chain_guard_keeps_drifting_typos_apart_and_suggests_them():
     # whizkid and wizkd are each one typo from wizkid but two from each other.
     groups = grouped("wizkid", "wizkd", "whizkid")
@@ -178,8 +219,9 @@ def test_the_chain_guard_keeps_drifting_typos_apart_and_suggests_them():
 
 
 def test_the_grouping_ignores_the_order_answers_came_in():
-    spellings = ["mushrom", "mushroom", "plane", "planr", "plant", "wizkid",
-                 "wizkd", "whizkid", "ice cream", "icecream", "beer", "bear"]
+    spellings = ["mushrom", "mushroom", "plane", "planr", "plant", "planet", "wizkid",
+                 "wizkd", "whizkid", "ice cream", "icecream", "beer", "bear",
+                 "yoghurt", "yogurt", "centre", "center", "angel", "angle"]
     expected = hmrules.group_spellings(spellings)
     for seed in range(20):
         random.Random(seed).shuffle(spellings)
@@ -188,10 +230,9 @@ def test_the_grouping_ignores_the_order_answers_came_in():
 
 # --- suggestions --------------------------------------------------------------
 
-def test_real_spelling_variants_are_suggested():
-    assert hmrules.suggestions(grouped("yoghurt", "yogurt")) == (("yoghurt", "yogurt"),)
-    assert hmrules.suggestions(grouped("colour", "color")) == (("color", "colour"),)
-    assert hmrules.suggestions(grouped("theatre", "theater")) == (("theater", "theatre"),)
+def test_what_is_left_to_suggest_is_swaps_and_guarded_typos():
+    assert hmrules.suggestions(grouped("casual", "causal")) == (("casual", "causal"),)
+    assert hmrules.suggestions(grouped("wizkid", "wizkd", "whizkid")) == (("wizkd", "wizkid"),)
 
 
 def test_suggestions_stay_conservative():
@@ -199,7 +240,9 @@ def test_suggestions_stay_conservative():
     assert hmrules.suggestions(grouped("plane", "planet")) == ()     # letter added at the end
     assert hmrules.suggestions(grouped("range", "orange")) == ()     # letter added at the start
     assert hmrules.suggestions(grouped("night", "light")) == ()      # a letter changed
+    assert hmrules.suggestions(grouped("plant", "plane")) == ()
     assert hmrules.suggestions(grouped("plane", "planr", "plant")) == ()
+    assert hmrules.suggestions(grouped("plane", "planet", "plant")) == ()
 
 
 # --- §0, the points table -------------------------------------------------
@@ -297,15 +340,14 @@ def test_example_d_the_sort():
     view = sort.public()
     assert [c["label"] for c in view["chips"]] == [
         "asdf", "butter", "cheese", "coke", "cream", "halloumi", "ice cream",
-        "milk", "yoghurt", "yogurt"]
+        "milk", "yoghurt"]
+    stacked = {c["label"]: c["spellings"] for c in view["chips"] if len(c["spellings"]) > 1}
+    assert stacked == {"ice cream": ["ice cream", "icecream"], "yoghurt": ["yoghurt", "yogurt"]}
     assert [c["label"] for c in view["chips"] if c["marked"]] == ["asdf", "halloumi"]
-    assert view["suggestions"] == [{"a": "yoghurt", "b": "yogurt",
-                                    "spellings": ["yoghurt", "yogurt"]}]
+    assert view["suggestions"] == []
 
-    sort.merge("yoghurt", "yogurt")
     sort.strike("asdf")
     sort.strike("coke")
-    assert sort.public()["suggestions"] == []
 
     result = hmrules.score_round(EXAMPLE_D, sort)
     assert points(result) == {
@@ -381,13 +423,14 @@ def test_the_reveal_goes_lone_answers_then_up_by_size_then_the_hive():
 # --- §8, the sort -----------------------------------------------------------
 
 def test_merge_split_strike_and_undo():
-    sort = Sort(["cream", "ice cream", "icecream", "milk", "yoghurt", "yogurt"])
+    sort = Sort(["cream", "ice cream", "icecream", "kefir", "milk", "yoghurt", "yogurt"])
     auto = sort.public()
-    assert sort.chips() == ("cream", "ice cream", "milk", "yoghurt", "yogurt")
+    assert sort.chips() == ("cream", "ice cream", "kefir", "milk", "yoghurt")
+    assert sort.members("yoghurt") == ("yoghurt", "yogurt")
     assert not sort.can_undo
 
-    sort.merge("yogurt", "yoghurt")
-    assert sort.members("yoghurt") == ("yoghurt", "yogurt")
+    sort.merge("yoghurt", "kefir")
+    assert sort.members("kefir") == ("kefir", "yoghurt", "yogurt")
     sort.merge("cream", "ice cream")
     assert sort.chip_of("icecream") == "cream"
     sort.split("cream", "cream")
@@ -396,9 +439,10 @@ def test_merge_split_strike_and_undo():
     assert sort.is_struck("milk")
     sort.unstrike("milk")
     sort.split("ice cream")
-    assert sort.chips() == ("cream", "ice cream", "icecream", "milk", "yoghurt")
+    sort.split("kefir", "kefir")
+    assert sort.chips() == ("cream", "ice cream", "icecream", "kefir", "milk", "yoghurt")
 
-    for _ in range(6):
+    for _ in range(7):
         sort.undo()
     assert sort.public() == auto
     with pytest.raises(SortRefused):
@@ -422,26 +466,39 @@ def test_moves_that_do_not_apply_are_refused_and_change_nothing():
 
 
 def test_a_split_keeps_the_strike_and_the_sort_decides_the_groups():
-    round_ = answers(("Ama", "yoghurt"), ("Ben", "yogurt"), ("Chi", "milk"))
+    round_ = answers(("Ama", "angel"), ("Ben", "angle"), ("Chi", "milk"))
     sort = Sort.of(round_)
     assert points(hmrules.score_round(round_, sort)) == {"Ama": 10, "Ben": 10, "Chi": 10}
-    sort.merge("yoghurt", "yogurt")
+    assert hmrules.score_round(round_, sort).hive == ()
+    sort.merge("angel", "angle")
     assert points(hmrules.score_round(round_, sort)) == {"Ama": 10, "Ben": 10, "Chi": 10}
-    assert hmrules.score_round(round_, sort).hive == ("yoghurt",)
-    sort.strike("yoghurt")
-    sort.split("yoghurt", "yogurt")
-    assert sort.is_struck("yoghurt") and sort.is_struck("yogurt")
+    assert hmrules.score_round(round_, sort).hive == ("angel",)
+    sort.strike("angel")
+    sort.split("angel", "angle")
+    assert sort.is_struck("angel") and sort.is_struck("angle")
     assert sort.groups() == (("milk",),)
 
 
+def test_the_host_splits_a_wrong_automatic_merge_in_plain_sight():
+    round_ = answers(("Ama", "planet"), ("Ben", "plant"), ("Chi", "Planets"))
+    sort = Sort.of(round_)
+    assert sort.public()["chips"][0]["spellings"] == ["planet", "planets", "plant"]
+    assert hmrules.score_round(round_, sort).scores["Ben"].size == 3
+    sort.split("planet", "plant")
+    assert sort.chips() == ("planet", "plant")
+    assert points(hmrules.score_round(round_, sort)) == {"Ama": 10, "Ben": 10, "Chi": 10}
+    sort.undo()
+    assert sort.chips() == ("planet",)
+
+
 def test_a_suggestion_comes_back_with_undo_and_goes_with_a_strike():
-    sort = Sort(["yoghurt", "yogurt"])
-    assert list(sort.open_suggestions()) == [("yoghurt", "yogurt")]
-    sort.merge("yoghurt", "yogurt")
+    sort = Sort(["dairy", "diary"])
+    assert list(sort.open_suggestions()) == [("dairy", "diary")]
+    sort.merge("dairy", "diary")
     assert sort.open_suggestions() == {}
     sort.undo()
-    assert list(sort.open_suggestions()) == [("yoghurt", "yogurt")]
-    sort.strike("yogurt")
+    assert list(sort.open_suggestions()) == [("dairy", "diary")]
+    sort.strike("diary")
     assert sort.open_suggestions() == {}
 
 
@@ -449,13 +506,16 @@ def test_a_suggestion_comes_back_with_undo_and_goes_with_a_strike():
 
 def test_the_sort_view_depends_only_on_the_distinct_answers():
     one = answers(("Ama", "Milk"), ("Ben", "milk"), ("Chi", "MILK!"), ("Dee", "yoghurt"),
-                  ("Eli", "yogurt"), ("Fay", "Halloumi"), ("Gus", "milk"))
+                  ("Eli", "yogurt"), ("Fay", "Halloumi"), ("Gus", "milk"), ("Hal", "trial"),
+                  ("Ife", "trail"), ("Jo", "trail"))
     other = answers(("Zed", "halloumi"), ("Yas", "YOGURT"), ("Xan", "Yoghurt"),
-                    ("Wil", "milk"))
+                    ("Wil", "milk"), ("Vi", "Trial"), ("Ul", "TRAIL!"))
     first, second = Sort.of(one), Sort.of(other)
     assert first.public() == second.public()
+    assert first.public()["suggestions"] == [{"a": "trail", "b": "trial",
+                                              "spellings": ["trail", "trial"]}]
     for sort in (first, second):
-        sort.merge("yoghurt", "yogurt")
+        sort.merge("trail", "trial")
         sort.strike("halloumi")
     assert first.public() == second.public()
 

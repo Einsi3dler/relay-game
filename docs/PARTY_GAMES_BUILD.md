@@ -179,6 +179,16 @@ their own. All-digit words are real, so `1984` and `1985` never merge;
 distinct spellings, never on who answered first or how many did, which is
 what keeps the sort leak-free. 30 long answers group in under 100 ms.
 
+**Owner, 18 December 2026: near spellings merge on their own.** New
+`hmrules.variants(a, b)`: one letter added or removed inside the word (both
+at least `HM_SUGGEST_MIN_LENGTH` letters, same numbers), or a final
+British `re` for American `er`. So yoghurt/yogurt, colour/color,
+peperoni/pepperoni and centre/center merge; other neighbour swaps
+(dairy/diary, angel/angle) are only suggested; changed letters (plant/plane)
+and end additions (plane/planet) stay apart. Known cost: some different words
+merge too (planet/plant, choose/chose, desert/dessert, money/monkey); the
+host's Split undoes it. 97 tests.
+
 **Spec changes:** §0's Matching row wrongly said `beer`/`bear` would be
 suggested; under the five-letter minimum they never are. It now names
 `yoghurt`/`yogurt`.

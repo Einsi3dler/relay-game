@@ -37,21 +37,31 @@ Decisions beyond the spec, as built (HIVE_MIND.md §5.2 says the same):
     that mixes letters and digits (`7up`, `b52`) is not known, so it is
     marked, like the brand names it usually is. Single letters count as
     known (`plan b`, `vitamin c`, and the `s` that `mother's` leaves).
-  * **The chain guard.** Typos are merged closest pair first, and two
-    groups only merge when *every* pair across them is a typo apart and not
-    two different real words (complete linkage). Without it, `planr` could
-    pull `plane` and `plant` into one group, or three drifting typos of a
-    name could chain into strangers. The price: a third spelling two typos
-    from one of the others stays out (`wizkd` and `whizkid` around
-    `wizkid`), and is suggested instead when it is long enough.
-  * **Suggestions.** Only pairs one edit apart the way two spellings of a
-    word are: a letter in or out inside the word (`yoghurt`/`yogurt`,
-    `colour`/`color`) or two neighbours swapped (`theatre`/`theater`). Never
-    a changed letter (`plant`/`plane`, `night`/`light`) or letters added at
-    an end (`plane`/`planet`, `range`/`orange`), which is how different
-    words neighbour each other. The shorter needs `HM_SUGGEST_MIN_LENGTH`
-    letters, the numbers must agree, and a suggestion never merges two
-    groups holding real words that are not suggestable themselves.
+  * **Spelling variants merge on their own** (the owner, 18 December
+    2026), even when both are real words: one letter in or out inside the
+    word (`yoghurt`/`yogurt`, `colour`/`color`, `judgement`/`judgment`), or
+    `re` for `er` at the end of a word (`centre`/`center`). Both words need
+    `HM_SUGGEST_MIN_LENGTH` letters. The known cost: a few different words
+    are one inner letter apart too, and merge (`planet`/`plant`,
+    `choose`/`chose`, `desert`/`dessert`). The host splits them, and the
+    sort screen shows every spelling a chip holds.
+  * **The chain guard.** Near pairs are merged closest first, and two
+    groups only merge when *every* pair across them is near: a typo apart
+    and not two real words, or two spellings of one word (complete
+    linkage). Without it, `planr` could pull `plane` and `plant` into one
+    group, `planet` could bring `plane` along to `plant`, or three drifting
+    typos of a name could chain into strangers. The price: a third spelling
+    two typos from one of the others stays out (`wizkd` and `whizkid`
+    around `wizkid`), and is suggested instead when it is long enough.
+  * **Suggestions.** What is left once variants merge: two neighbours
+    swapped (`casual`/`causal`, and as often two words, `angel`/`angle`,
+    `dairy`/`diary`), and typos the chain guard kept out. Never a changed
+    letter (`plant`/`plane`, `night`/`light`, `grey`/`gray`) or letters
+    added at an end (`plane`/`planet`, `range`/`orange`), which is how
+    different words neighbour each other. The shorter needs
+    `HM_SUGGEST_MIN_LENGTH` letters, the numbers must agree, and a
+    suggestion never merges two groups holding real words that are not
+    suggestable themselves.
 """
 
 from __future__ import annotations
@@ -235,6 +245,83 @@ def typo_distance(a: str, b: str) -> int | None:
     return found if found <= limit else None
 
 
+# --- spelling variants (§5.2) ----------------------------------------------
+
+def _letters_added_at_an_end(a: str, b: str) -> bool:
+    short, long = sorted((a, b), key=len)
+    return long != short and (long.startswith(short) or long.endswith(short))
+
+
+def _one_letter_changed(a: str, b: str) -> bool:
+    return len(a) == len(b) and sum(x != y for x, y in zip(a, b)) == 1
+
+
+def _long_enough(a: str, b: str) -> bool:
+    return min(len(a), len(b)) >= config.HM_SUGGEST_MIN_LENGTH
+
+
+def _inner_letter(a: str, b: str) -> bool:
+    """One letter in or out inside the word, not at either end:
+    `yoghurt`/`yogurt`, `colour`/`color`, `judgement`/`judgment`."""
+    return (_long_enough(a, b) and abs(len(a) - len(b)) == 1
+            and distance(a, b, 1) == 1 and not _letters_added_at_an_end(a, b))
+
+
+def _re_er(a: str, b: str) -> bool:
+    """The British `re` and the American `er` at the end of one word, the rest
+    the same: `centre`/`center`, `theatre tickets`/`theater ticket`. Takes
+    spellings with their spaces, so the end of a word is the end of a word."""
+    left, right = a.split(), b.split()
+    if len(left) != len(right):
+        return False
+    differ = [(x, y) for x, y in zip(left, right) if x != y]
+    if len(differ) != 1:
+        return False
+    x, y = differ[0]
+    return (_long_enough(x, y) and len(x) == len(y) and x[:-2] == y[:-2]
+            and {x[-2:], y[-2:]} == {"re", "er"})
+
+
+def variants(a: str, b: str) -> bool:
+    """Two spellings of one word, merged on their own even when both are real
+    words (the owner, 18 December 2026): one letter in or out inside the word,
+    or `re` for `er` at the end of a word. Checked between their keys, so
+    `centres` meets `center`, and only when the numbers agree.
+
+    It costs a few real pairs that are different words but differ by one inner
+    letter, the way spellings do: `planet` and `plant`, `choose` and `chose`,
+    `desert` and `dessert`. The host splits those, and the sort screen shows
+    every spelling a chip holds, so the room sees it happen."""
+    if numbers(a) != numbers(b):
+        return False
+    if any(_inner_letter(x, y) for x in loose_keys(a) for y in loose_keys(b)):
+        return True
+    return any(_re_er(x, y) for x in keys(a) for y in keys(b))
+
+
+def _swap_or_inner_letter(a: str, b: str) -> bool:
+    """One edit apart the way two spellings of a word can be: a letter in or
+    out inside it, or two neighbours swapped. Not a changed letter (`plant`,
+    `plane`; `night`, `light`) and not letters added at an end (`plane`,
+    `planet`; `range`, `orange`): that is how different words neighbour."""
+    return (_long_enough(a, b) and distance(a, b, 1) == 1
+            and not _one_letter_changed(a, b) and not _letters_added_at_an_end(a, b))
+
+
+def suggestable(a: str, b: str) -> bool:
+    """Whether the host should be offered `a` and `b` as one answer: a letter
+    in or out inside the word, or two neighbours swapped, between any of their
+    loose keys of HM_SUGGEST_MIN_LENGTH letters or more, with the same
+    numbers. Most of what this allows merges on its own (`variants`); what is
+    left to suggest is a swap (`casual`, `causal`), which is as often two
+    different words (`angel`, `angle`), and a typo the chain guard kept out.
+    Conservative on purpose: a wrong suggestion on the shared screen is a
+    distraction, and the host can merge anything by hand."""
+    if numbers(a) != numbers(b):
+        return False
+    return any(_swap_or_inner_letter(x, y) for x in loose_keys(a) for y in loose_keys(b))
+
+
 # --- the automatic grouping (§5.2) ------------------------------------------
 
 def group_spellings(spellings: Iterable[str]) -> tuple[tuple[str, ...], ...]:
@@ -248,10 +335,13 @@ def group_spellings(spellings: Iterable[str]) -> tuple[tuple[str, ...], ...]:
       1. Spellings sharing a loose key are the same answer written
          differently (`Mushrooms`/`mushroom`, `ice cream`/`icecream`), and
          are always joined, however many it chains.
-      2. Typos, closest pair first: two groups join when every pair across
-         them is within `typo_distance` and is not two real words. So two
-         different real words are never merged (`beer`/`bear`,
-         `yoghurt`/`yogurt`), not even through a typo between them.
+      2. Near pairs, closest first. A pair is near when it is within
+         `typo_distance` and is not two real words (`mushrom`/`mushroom`),
+         or when it is two spellings of one word (`variants`:
+         `yoghurt`/`yogurt`, `centre`/`center`). Two groups join only when
+         every pair across them is near (the chain guard), so two different
+         real words are never merged (`beer`/`bear`, `plane`/`plant`), not
+         even through a typo or a variant between them.
     """
     found = sorted({s for s in spellings if s})
     parent = list(range(len(found)))
@@ -279,11 +369,14 @@ def group_spellings(spellings: Iterable[str]) -> tuple[tuple[str, ...], ...]:
     near: dict[tuple[int, int], int] = {}
     for i in range(len(found)):
         for j in range(i + 1, len(found)):
-            if root(i) == root(j) or (real[i] and real[j]):
+            if root(i) == root(j):
                 continue
-            apart = typo_distance(found[i], found[j])
-            if apart is not None:
-                near[(i, j)] = apart
+            if variants(found[i], found[j]):
+                near[(i, j)] = 1
+            elif not (real[i] and real[j]):
+                apart = typo_distance(found[i], found[j])
+                if apart is not None:
+                    near[(i, j)] = apart
 
     for i, j in sorted(near, key=lambda pair: (near[pair], pair)):
         a, b = root(i), root(j)
@@ -300,43 +393,11 @@ def group_spellings(spellings: Iterable[str]) -> tuple[tuple[str, ...], ...]:
     return tuple(tuple(g) for g in sorted(groups.values()))
 
 
-def _letters_added_at_an_end(a: str, b: str) -> bool:
-    short, long = sorted((a, b), key=len)
-    return long != short and (long.startswith(short) or long.endswith(short))
-
-
-def _one_letter_changed(a: str, b: str) -> bool:
-    return len(a) == len(b) and sum(x != y for x, y in zip(a, b)) == 1
-
-
-def _spelling_variant(a: str, b: str) -> bool:
-    """One edit apart in the way two spellings of one word usually are: a
-    letter in or out inside the word (`colour`, `color`) or two neighbours
-    swapped (`theatre`, `theater`). Not a changed letter (`plant`, `plane`;
-    `night`, `light`) and not letters added at an end (`plane`, `planet`;
-    `range`, `orange`): that is how different words neighbour each other."""
-    return (distance(a, b, 1) == 1 and not _one_letter_changed(a, b)
-            and not _letters_added_at_an_end(a, b))
-
-
-def suggestable(a: str, b: str) -> bool:
-    """Whether the host should be offered `a` and `b` as one answer: a
-    spelling variant of each other (between any of their loose keys), the
-    shorter at least HM_SUGGEST_MIN_LENGTH letters, and the same numbers.
-    Conservative on purpose: a wrong suggestion on the shared screen is a
-    distraction, and the host can merge anything by hand."""
-    if numbers(a) != numbers(b):
-        return False
-    if min(len(letters_only(a)), len(letters_only(b))) < config.HM_SUGGEST_MIN_LENGTH:
-        return False
-    return any(_spelling_variant(x, y) for x in loose_keys(a) for y in loose_keys(b))
-
-
 def suggestions(groups: Sequence[Sequence[str]]) -> tuple[tuple[str, str], ...]:
     """Near pairs the automatic grouping left in different groups, at most
     one per pair of groups (the alphabetically first), in alphabetical
-    order. Mostly two real spellings of one thing (`yoghurt`, `yogurt`);
-    sometimes a typo the chain guard kept out.
+    order. Mostly two real words a swap apart (`casual`, `causal`);
+    sometimes a typo the chain guard kept out (`wizkd`).
 
     A suggestion merges whole groups, so it is never made when that would
     put two real spellings together that are not suggestable themselves:
