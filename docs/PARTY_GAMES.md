@@ -241,7 +241,7 @@ following Bullshit Quiz's split:
 | --- | --- | --- | --- | --- |
 | Rules (pure functions) | `bsquiz.py` | `hmrules.py` | `rrrules.py` | `sfrules.py` |
 | Room (state machine, `public()`) | `bsroom.py` | `hmroom.py` | `rrroom.py` | `sfroom.py` |
-| Seats and saved settings | `bsroster.py` | `hmroster.py` | `rrroster.py` | `sfroster.py` |
+| Seats and saved settings | `bsroster.py` | `partyseats.py`, `partybank.py` (shared) | `partyseats.py`, `partybank.py` (shared) | `partyseats.py`, `partybank.py` (shared) |
 | Pages, REST, socket | `bsserver.py` | `hmserver.py` | `rrserver.py` | `sfserver.py` |
 | Player page | `/bullshit` | `/hivemind` | `/readroom` | `/shortfuse` |
 | Host page | `/bullshithost` | `/hivemindhost` | `/readroomhost` | `/shortfusehost` |
