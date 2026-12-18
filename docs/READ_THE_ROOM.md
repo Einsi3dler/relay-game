@@ -95,7 +95,9 @@ so colour is never the only way to tell them apart.
 - "How scary are geese?" 1: Not at all. 10: Terrifying.
 - "How good is Tunde's jollof, honestly?" 1: Tragic. 10: Award-winning.
 
-At most `RR_PROMPT_MAX` (100) characters for the question.
+At most `RR_PROMPT_MAX` (100) characters for the question. A Scale's two end
+labels have the same limit as a Split's sides, `RR_SIDE_MAX`. Both sides (or
+both ends) are needed, and they must say different things.
 
 ## 5. A round, from a player's side
 
@@ -117,8 +119,10 @@ Your own answer is part of the room you are predicting. You count yourself.
 
 Each player has `RR_DOUBLES` (2) for the whole game. Spending one doubles
 that round's points, the Bullseye bonus included. It is spent when you lock,
-whatever happens next, unless the round is void (§12), in which case it comes
-back.
+whatever happens next. A void round (§12) never costs anybody a Double: it is
+void only when nobody locked in, so nobody can have spent one on it. The
+rules list the Doubles each scored round used (`RoundResult.spent` in
+`backend/rrrules.py`), and the room charges for exactly those.
 
 It is the game's one decision with stakes: you spend a Double on the prompt
 you think you can read best.
@@ -166,11 +170,13 @@ The average is shown to one decimal. The score uses the exact value.
 Badges are for the reveal. They are worth no points.
 
 - **BULLSEYE**: on every pin with `off` = 0.
-- **MIND READER**: on the pin or pins with the smallest `off` in the round,
-  if anybody scored at all.
+- **MIND READER**: on the pin or pins with the smallest `off` in the round
+  (the whole number, after rounding, so a tie shares it), if anybody scored
+  at all.
 - **LONE VOICE**: Split, the only player on their side. Scale, the answer or
   answers furthest from the average, if at least `RR_OUTLIER_GAP` (4) away.
-  Not awarded on a Hide names prompt.
+  Not awarded on a Hide names prompt, nor with fewer than three answers
+  locked (§12).
 
 ### 7.4 Totals
 
@@ -259,7 +265,7 @@ in a sticker, and the guesses as pins.
 | Answering | The prompt and the clock. Two big option tiles for a Split (`.bs-option--yellow`, `.bs-option--cyan`, lettered A and B as Bullshit Quiz's options are) or a 1-to-10 grid for a Scale. Then the prediction bar or slider, the Double toggle with how many are left, and **Lock it in**, disabled until both parts are done. |
 | Locked | "Locked in." Your answer and your guess, and the meter of who else has. |
 | Room | The real split, as on the shared screen, with your own cell raised. |
-| Guesses | Your pin against the truth, then your points in a `.bs-card--line`: "+15: bullseye" or "+8: two off". |
+| Guesses | Your pin against the truth, then your points in a `.bs-card--line`: "+15: bullseye" or "+8: two off" (people, on a Split). A Scale says how far out the guess was on the scale: "+8: 1.0 off". A Double and the final round are named: "+32: two off, doubled, final ×2". |
 | Final | The leaderboard and the burst. |
 
 ### 10.3 The shared screen (host page)
@@ -312,7 +318,7 @@ The average is 6.0.
 
 | Player | Guessed | Off by | Points |
 | --- | --- | --- | --- |
-| Ama | 6.2 | 0.4 → 0 | **15** (BULLSEYE) |
+| Ama | 6.2 | 0.4 → 0 | **15** (BULLSEYE, MIND READER) |
 | Ben | 6.3 | 0.6 → 1 | **9** |
 | Chi | 5.0 | 2 | **8** |
 | Dee | 8.5 | 5 | **5** |
@@ -321,10 +327,14 @@ The player who answered 2 is 4.0 from the average and gets LONE VOICE.
 
 ## 12. Edge cases and rulings
 
-- **Nobody locks in**: the round is void, it scores nothing, and every Double
-  spent on it comes back.
+- **Nobody locks in**: the round is void and scores nothing. It costs nobody
+  a Double: a Double is spent by locking, and nobody locked.
 - **One player locks in**: the split is one side, entirely. It scores
   normally.
+- **Only two lock in**: nobody gets LONE VOICE, on either kind. One on each
+  side of a Split, or two answers either side of a Scale's average, are
+  mirror images, so neither stands out. LONE VOICE needs three answers or
+  more.
 - **Everyone on one side**: the bar fills with one colour. Nobody gets LONE
   VOICE.
 - **A player who goes away** after locking still counts, in the room and in
@@ -370,7 +380,7 @@ RR_TICK_SECONDS = 0.5
 - [ ] A Hide names prompt never sends a name against an answer, in any
       phase.
 - [ ] `m` is fixed when the host presses Open; `n` counts locks at the close.
-- [ ] Doubles: two per game, spent on lock, refunded only for a void round.
+- [ ] Doubles: two per game, spent on lock; a void round spends none.
 - [ ] The split bar works with − and + alone, without dragging.
 - [ ] Every stage reads correctly with animation off: the final frame of each
       reveal shows every count, pin and badge.
