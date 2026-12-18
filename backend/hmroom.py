@@ -270,6 +270,9 @@ class HiveRoom:
     def open_answers(self, now: float) -> None:
         if self.phase != "prompt":
             raise Refused("There's no prompt waiting to open.")
+        if len(self.online()) < config.HM_MIN_PLAYERS:
+            self.phase = "waiting"
+            return
         self.phase = "answering"
         self.ends_at = now + config.HM_ANSWER_SECONDS
 

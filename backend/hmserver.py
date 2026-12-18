@@ -123,6 +123,8 @@ def on_host(server: PartyServer, action: str, msg: dict[str, Any]) -> None:
     room: hmroom.HiveRoom = server.room          # type: ignore[assignment]
     now = server.now()
     if action == "rounds":
+        if room.phase != "lobby":
+            raise partyseats.Refused("The game has started. Rounds are set.")
         server.store.set_setting(ROUNDS, partyseats.checked_int(
             msg.get("rounds"), 1, config.HM_ROUNDS_MAX,
             f"Pick between 1 and {config.HM_ROUNDS_MAX} rounds."))
