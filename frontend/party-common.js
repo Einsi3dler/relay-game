@@ -130,7 +130,9 @@
      gets every snapshot; onError(text) every refusal (a toast if absent);
      onClosed(code) a close that must not be retried (CLOSE.UNKNOWN: no seat,
      CLOSE.SUPERSEDED: opened somewhere newer, CLOSE.KICKED: the host took
-     the seat away); onDrop() each drop before a retry.
+     the seat away); onDrop() each drop before a retry; onEvent(msg) every
+     lightweight event a game's server emits beside its snapshots (Short
+     Fuse's live typing), ignored if absent.
      Returns { send(payload), host(action, fields), close() }. */
   function connect(slug, query, handlers) {
     var proto = location.protocol === "https:" ? "wss:" : "ws:";
@@ -147,6 +149,7 @@
         try { msg = JSON.parse(event.data); } catch (e) { return; }
         if (msg.type === "state") handlers.onState(msg.state);
         else if (msg.type === "error") (handlers.onError || toast)(msg.error || "That did not work.");
+        else if (handlers.onEvent && typeof msg.type === "string") handlers.onEvent(msg);
       };
       socket.onclose = function (event) {
         if (event.code === CLOSE.UNKNOWN || event.code === CLOSE.SUPERSEDED ||

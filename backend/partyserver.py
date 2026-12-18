@@ -124,6 +124,7 @@ night (with no seats).
 
     server -> client   {"type": "state", "state": {...}}   after every change
                        {"type": "error", "error": "..."}  to the sender only
+                       {"type": <a game's event>, ...}    a hook's `emit`, below
     client -> server   {"type": "request_state"}, {"type": "heartbeat"}
                        {"type": "host", "action": "...", ...}  the host only
                        {"type": <one of player_moves>, ...}    players only
@@ -165,6 +166,18 @@ type the game lists in `refusals` (a rules module's own, such as
 `partyseats.Refused` itself, because the bank also reports it when loading
 the deck. "host", "request_state" and "heartbeat" may not be player moves.
 Hooks run under the server's lock, one message at a time.
+
+**Lightweight events**, for news too small and too frequent for a snapshot
+(Short Fuse's live typing: up to ten updates a second from each bomb holder,
+docs/SHORT_FUSE.md §11). A hook calls `server.emit({"type": "typing", ...})`
+and the event goes, as it is, to every socket (players and the host) once
+the message is handled, after the state broadcast if there is one. So it
+must hold only what every viewer may see. A player hook that returns
+`False` says nothing anybody's snapshot shows has changed: the server then
+sends no state at all, not even to the sender, and only the events go out.
+Any other return value (None, as before) broadcasts as usual, and a player
+the host had marked gone is back and broadcast either way. A refused hook's
+events are dropped with it. "state" and "error" are not event types.
 
 **Leaving never stalls the game** (PARTY_GAMES.md §2.4). A closed player
 socket calls `room.on_drop`; if no new socket has opened `grace_seconds`
@@ -352,6 +365,7 @@ class PartyServer:
         self._marked_gone: set[str] = set()          # marked gone while still on the page
         self._undo: tuple[PartyRoom, float] | None = None
         self._ticker: asyncio.Task | None = None
+        self._events: list[dict[str, Any]] = []     # emitted, not yet sent
 
     def now(self) -> float:
         return self.clock()
@@ -487,6 +501,22 @@ class PartyServer:
         for viewer, socket in list(self._sockets.items()):
             await self._send(socket, self.snapshot(viewer))
 
+    def emit(self, event: dict[str, Any]) -> None:
+        """Queue a lightweight event for every socket, sent once the message
+        a hook is handling is done (the module docstring). One payload for
+        everybody, not a snapshot per viewer, which is the point: it must
+        carry only what anybody may see."""
+        kind = event.get("type") if isinstance(event, dict) else None
+        if not isinstance(kind, str) or not kind or kind in (STATE, protocol.ERROR):
+            raise ValueError(f"an event needs its own type, not {kind!r}")
+        self._events.append(event)
+
+    async def _send_events(self) -> None:
+        events, self._events = self._events, []
+        for event in events:
+            for socket in list(self._sockets.values()):
+                await self._send(socket, event)
+
     async def _kick_seatless(self) -> None:
         """Close the socket of every player whose seat no longer exists
         (removed from the lobby, or a new game night). A socket is tied to
@@ -547,9 +577,11 @@ class PartyServer:
         else:
             self.bank.set_spicy(msg.get("on"))
 
-    def handle(self, viewer: str, raw: object) -> bool:
+    def handle(self, viewer: str, raw: object) -> bool | None:
         """One message from a socket, under the lock. True if the room may
-        have changed (broadcast to all); False to answer the sender alone."""
+        have changed (broadcast to all); False to answer the sender alone;
+        None for a player move whose hook returned False (send nobody a
+        snapshot, only the events it emitted)."""
         if not isinstance(raw, dict):
             raise Refused("Messages are JSON objects.")
         kind = raw.get("type")
@@ -564,12 +596,14 @@ class PartyServer:
             raise Refused("Unknown message type.")
         if viewer == HOST_VIEWER:
             raise Refused("The host does not play.")
-        if viewer in self._marked_gone:
+        came_back = viewer in self._marked_gone
+        if came_back:
             # Marked gone by the host while still on the page, and now
             # acting: they are back.
             self._marked_gone.discard(viewer)
             self.room.on_connect(viewer)
-        self.on_player(self, viewer, raw)
+        if self.on_player(self, viewer, raw) is False and not came_back:
+            return None
         return True
 
     # --- the host door ----------------------------------------------------
@@ -659,7 +693,11 @@ class PartyServer:
                     try:
                         changed = self.handle(viewer, raw)
                     except self.refusals as exc:
+                        self._events.clear()    # a refused move did nothing
                         await self._send(socket, protocol.error_message(str(exc)))
+                        continue
+                    if changed is None:         # nothing to show but its events
+                        await self._send_events()
                         continue
                     if not changed:
                         await self._send(socket, self.snapshot(viewer))
@@ -667,6 +705,7 @@ class PartyServer:
                     if viewer == HOST_VIEWER:   # only the host can take a seat away
                         await self._kick_seatless()
                     await self.broadcast()
+                    await self._send_events()
         except WebSocketDisconnect:
             pass
         finally:
