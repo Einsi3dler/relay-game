@@ -1,0 +1,411 @@
+/* PARTY GAMES — the pieces Hive Mind, Read the Room and Short Fuse share.
+ *
+ * Loaded after toon.css (the tokens, the page, cards, buttons, fields, the
+ * toast and the leaderboard) and before a game's own stylesheet. These are
+ * Bullshit Quiz's components, copied from bullshit.css under the same `bs-`
+ * names, so a party game's markup is Bullshit Quiz's markup and the screens
+ * look like the same evening (docs/PARTY_GAMES.md §3). A page loads this file
+ * or bullshit.css, never both.
+ *
+ * What is here: the comic burst, the meter, the clocks, the score line, the
+ * option tiles and their stamp, the sign-in and join forms, the mute button,
+ * and the host's join card, roster chips, undo bar, folded panels and
+ * footer. A game's own classes are prefixed with its initials (hm-, rr-,
+ * sf-) and live in its own stylesheet.
+ *
+ * Colours come from the toon tokens only. Where Bullshit Quiz used a literal
+ * colour, a mix of two tokens stands in for it.
+ */
+
+/* --------------------------------------------------------------- burst -- */
+
+.bs-burst {
+  /* A ten-point comic burst. clip-path eats borders, so the ink outline is
+     the burst itself and the yellow is a smaller copy laid on top. */
+  --bs-burst: polygon(50% 0, 61% 17%, 80% 7%, 79% 28%, 100% 30%, 86% 47%,
+                      100% 64%, 79% 69%, 80% 92%, 61% 83%, 50% 100%, 39% 83%,
+                      20% 92%, 21% 69%, 0 64%, 14% 47%, 0 30%, 21% 28%,
+                      20% 7%, 39% 17%);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(280px, 80vw);
+  aspect-ratio: 1;
+  margin: 8px auto 18px;
+  background: var(--bs-ink);
+  clip-path: var(--bs-burst);
+  animation: bs-spin-in 0.6s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+
+.bs-burst::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  background: var(--bs-yellow);
+  clip-path: var(--bs-burst);
+}
+
+.bs-burst span {
+  position: relative;
+  font-family: var(--bs-display);
+  font-size: clamp(1.6rem, 8vw, 2.2rem);
+  line-height: 1;
+  text-align: center;
+  max-width: 60%;
+  transform: rotate(-8deg);
+}
+
+/* --------------------------------------------------------------- meter -- */
+
+.bs-card--meter { margin-top: 22px; }
+
+.bs-meter__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.bs-meter__num { font-family: var(--bs-display); font-size: 1.3rem; }
+
+.bs-meter {
+  height: 26px;
+  border: var(--bs-line);
+  border-radius: 999px;
+  background: var(--bs-paper);
+  overflow: hidden;
+}
+
+.bs-meter__fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: repeating-linear-gradient(-45deg, var(--bs-pink) 0 12px, var(--bs-orange) 12px 24px);
+  border-right: var(--bs-line);
+  transition: width 0.5s cubic-bezier(.2, 1.4, .4, 1);
+}
+
+/* -------------------------------------------------------------- clocks -- */
+
+.bs-clock {
+  display: inline-block;
+  min-width: 3.2em;
+  font-family: var(--bs-display);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.bs-clock--talk {
+  padding: 4px 12px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 12px;
+  background: var(--bs-yellow);
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+.bs-clock--big {
+  display: block;
+  margin: 6px auto 0;
+  font-size: clamp(3rem, 16vw, 4.5rem);
+  line-height: 1;
+  color: var(--bs-paper);
+  -webkit-text-stroke: 2px var(--bs-ink);
+  text-shadow: 4px 4px 0 var(--bs-ink);
+}
+
+/* --------------------------------------------------- your score line -- */
+
+.bs-card--line { margin-top: 26px; text-align: center; }
+.bs-card--line.is-up { background: var(--bs-green); }
+.bs-card--line.is-down { background: var(--bs-pink); }
+
+.bs-line__delta {
+  margin: 0;
+  font-family: var(--bs-display);
+  font-size: clamp(3rem, 16vw, 4.5rem);
+  line-height: 1;
+  color: var(--bs-paper);
+  -webkit-text-stroke: 2px var(--bs-ink);
+  text-shadow: 4px 4px 0 var(--bs-ink);
+  animation: bs-boing 0.5s cubic-bezier(.2, 1.8, .4, 1) both;
+}
+
+.bs-line__parts { margin: 8px 0 0; font-size: 1.05rem; }
+
+/* ------------------------------------------------------- option tiles -- */
+
+.bs-options {
+  display: grid;
+  /* minmax(0, ...) or a row is as wide as its input's default size, which
+     on a phone is wider than the screen. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bs-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: var(--bs-line);
+  border-radius: var(--bs-radius);
+  box-shadow: var(--bs-shadow);
+  transition: transform 0.12s ease;
+  animation: bs-pop 0.35s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+
+.bs-option:nth-child(1) { background: var(--bs-yellow); }
+.bs-option:nth-child(2) { background: var(--bs-cyan); animation-delay: 0.05s; }
+.bs-option:nth-child(3) { background: var(--bs-pink); animation-delay: 0.1s; }
+.bs-option:nth-child(4) { background: var(--bs-orange); animation-delay: 0.15s; }
+
+.bs-option__letter {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: var(--bs-line);
+  border-radius: 14px;
+  background: var(--bs-paper);
+  font-family: var(--bs-display);
+  font-size: 1.6rem;
+}
+
+.bs-options--game .bs-option { position: relative; padding: 14px; }
+
+.bs-option--yellow { background: var(--bs-yellow); }
+.bs-option--cyan { background: var(--bs-cyan); }
+.bs-option--pink { background: var(--bs-pink); }
+.bs-option--orange { background: var(--bs-orange); }
+
+.bs-option__hit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% + 28px);
+  margin: -14px;
+  padding: 14px;
+  border: 0;
+  border-radius: calc(var(--bs-radius) - 4px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bs-option__hit:focus-visible { outline: 4px solid var(--bs-paper); outline-offset: 4px; }
+
+.bs-option__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 4px;
+}
+
+.bs-option__text {
+  font-family: var(--bs-display);
+  font-size: 1.35rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.bs-option__count {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 52px;
+  height: 52px;
+  padding: 0 8px;
+  border: var(--bs-line);
+  border-radius: 14px;
+  background: var(--bs-paper);
+  font-family: var(--bs-display);
+  font-size: 1.6rem;
+  animation: bs-boing 0.45s cubic-bezier(.2, 1.8, .4, 1) both;
+}
+
+.bs-option.is-picked,
+.bs-option.is-mine {
+  transform: rotate(-1deg) scale(1.02);
+  box-shadow: 0 0 0 4px var(--bs-paper), 8px 8px 0 4px var(--bs-ink);
+}
+
+/* A word stamped on a tile, a cell or a card at a reveal ("MIND READER").
+   Its parent needs position: relative. */
+.bs-stamp {
+  position: absolute;
+  top: -14px;
+  right: 14px;
+  padding: 4px 10px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 8px;
+  background: var(--bs-paper);
+  font-family: var(--bs-display);
+  font-size: 1rem;
+  letter-spacing: 1px;
+  transform: rotate(6deg);
+  animation: bs-spin-in 0.5s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+
+/* ---------------------------------------------------- sign in and join -- */
+
+.bs-card--actions { display: grid; }
+.bs-card--actions .bs-btn { text-align: center; text-decoration: none; }
+.bs-card--actions .bs-btn:first-child { margin-top: 0; }
+.bs-card--actions .bs-btn + .bs-btn { margin-top: 14px; }
+
+.bs-join { display: grid; gap: 8px; }
+.bs-join__code {
+  font-size: 2.2rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* --------------------------------------------------------- top bar end -- */
+
+.bs-bar__end { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+.bs-mute {
+  max-width: none;            /* the name chip truncates; this one never needs to */
+  cursor: pointer;
+  font-family: var(--bs-body);
+  font-weight: 900;
+  color: var(--bs-ink);
+}
+
+.bs-mute[aria-pressed="true"] { background: color-mix(in srgb, var(--bs-ink) 20%, var(--bs-paper)); }
+.bs-mute:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--bs-ink); }
+.bs-mute:focus-visible { outline: 3px solid var(--bs-yellow); outline-offset: 3px; }
+
+/* ----------------------------------------------------------- host page -- */
+
+.bs--host .bs-main,
+.bs--host .bs-bar { max-width: 760px; }
+
+.bs-btn--small {
+  width: auto;
+  margin: 40px auto 0;
+  padding: 10px 18px;
+  font-size: 1rem;
+}
+
+/* The join code and link the host drops in the group chat. */
+.bs-joincard { margin: 6px 0 20px; display: grid; gap: 6px; }
+
+.bs-joincard__code {
+  margin: 0;
+  font-family: var(--bs-display);
+  font-size: clamp(3rem, 14vw, 4.5rem);
+  letter-spacing: 0.18em;
+  line-height: 1;
+  color: var(--bs-ink);
+}
+
+.bs-joincard__hint { margin: 0; font-size: 0.95rem; }
+.bs-joincard__row { display: flex; gap: 10px; margin-top: 6px; }
+.bs-joincard__link { flex: 1; min-width: 0; font-family: var(--bs-body); font-size: 0.9rem; padding: 8px 10px; }
+
+/* Who is here. */
+.bs-roster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bs-roster__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 3px solid var(--bs-ink);
+  border-radius: 999px;
+  background: var(--bs-paper);
+  font-size: 0.95rem;
+}
+
+.bs-roster__item.is-done { background: var(--bs-green); }
+.bs-roster__item.is-away { opacity: 0.55; }
+
+/* Solid ink when connected, hollow when away: readable on the paper pill
+   and on the green "done" one alike. */
+.bs-roster__dot {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--bs-ink);
+  border-radius: 50%;
+  background: var(--bs-ink);
+}
+
+.is-away .bs-roster__dot { background: transparent; }
+
+.bs-roster__tag {
+  font-size: 0.75rem;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.bs-roster__gone {
+  margin-left: 4px;
+  padding: 2px 8px;
+  border: 2px solid var(--bs-ink);
+  border-radius: 999px;
+  background: var(--bs-pink);
+  color: var(--bs-paper);
+  font-family: var(--bs-body);
+  font-weight: 900;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.bs-roster__gone:focus-visible { outline: 3px solid var(--bs-yellow); outline-offset: 2px; }
+
+/* "The room was reset. Undo", for as long as the server allows it. */
+.bs-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: var(--bs-line);
+  border-radius: 14px;
+  background: var(--bs-yellow);
+  box-shadow: var(--bs-shadow-sm);
+  font-weight: 900;
+  animation: bs-pop 0.3s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+
+/* Host-only panels (the prompt review), folded and outside the redraw. */
+.bs-main--tail { padding-top: 0; }
+.bs-roundlog { margin-top: 18px; }
+
+.bs-invites__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.bs-invites__head::-webkit-details-marker { display: none; }
+.bs-invites__head .bs-label { margin: 0; }
+.bs-invites__head .bs-label::before { content: "+ "; }
+.bs-invites[open] .bs-invites__head .bs-label::before { content: "- "; }
+.bs-invites__warn { font-size: 0.8rem; opacity: 0.7; }
+.bs-invites__hint { margin: 14px 0 10px; font-size: 0.9rem; }
+
+/* Reset the room and New game night, at the foot of every host screen. */
+.bs-hostfoot { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 30px; }
+.bs-hostfoot .bs-btn--small { margin: 0; }

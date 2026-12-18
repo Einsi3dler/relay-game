@@ -20,13 +20,13 @@ and its notes below are written.
 | Lane | Wave | Files it owns | Status |
 | --- | --- | --- | --- |
 | Shared groundwork | 0 | `backend/wordlist.py`, `backend/data/words/`, `tests/test_wordlist.py`, the `PARTY_*`, `HM_*`, `RR_*`, `SF_*` blocks in `backend/config.py`, this file | Done |
-| A. Shared base | 1 | `backend/partyseats.py`, `backend/partybank.py`, `backend/partyserver.py`, `frontend/party-common.js`, `frontend/party.css`, `tests/test_party*.py` | In progress |
+| A. Shared base | 1 | `backend/partyseats.py`, `backend/partybank.py`, `backend/partyserver.py`, `frontend/party-common.js`, `frontend/party.css`, `tests/test_party*.py` | Done |
 | B. Hive Mind rules | 1 | `backend/hmrules.py`, `backend/data/hivemind_deck.json`, `tests/test_hmrules.py`, the body of `docs/HIVE_MIND.md` | Done |
 | C. Read the Room rules | 1 | `backend/rrrules.py`, `backend/data/readroom_deck.json`, `tests/test_rrrules.py` | Done |
 | D. Short Fuse words and rules | 1 | `backend/sfwords.py`, `backend/sfrules.py`, `backend/data/words/blocked.txt`, `tests/test_sfwords.py`, `tests/test_sfrules.py` | Done |
-| E. Hive Mind room, server, screens | 2 | `backend/hmroom.py`, `backend/hmserver.py`, `backend/hmroster.py` (only if needed), `frontend/hivemind*.{html,js,css}`, `tests/test_hmroom.py`, `tests/test_hmserver.py` | Waiting for A and B |
-| F. Read the Room room, server, screens | 2 | `backend/rrroom.py`, `backend/rrserver.py`, `backend/rrroster.py` (only if needed), `frontend/readroom*.{html,js,css}`, `tests/test_rrroom.py`, `tests/test_rrserver.py` | Waiting for A and C |
-| G. Short Fuse room, server, screens | 2 | `backend/sfroom.py`, `backend/sfserver.py`, `backend/sfroster.py` (only if needed), `frontend/shortfuse*.{html,js,css}`, `tests/test_sfroom.py`, `tests/test_sfserver.py` | Waiting for A and D |
+| E. Hive Mind room, server, screens | 2 | `backend/hmroom.py`, `backend/hmserver.py`, `backend/hmroster.py` (only if needed), `frontend/hivemind*.{html,js,css}`, `tests/test_hmroom.py`, `tests/test_hmserver.py` | In progress |
+| F. Read the Room room, server, screens | 2 | `backend/rrroom.py`, `backend/rrserver.py`, `backend/rrroster.py` (only if needed), `frontend/readroom*.{html,js,css}`, `tests/test_rrroom.py`, `tests/test_rrserver.py` | In progress |
+| G. Short Fuse room, server, screens | 2 | `backend/sfroom.py`, `backend/sfserver.py`, `backend/sfroster.py` (only if needed), `frontend/shortfuse*.{html,js,css}`, `tests/test_sfroom.py`, `tests/test_sfserver.py` | In progress |
 | Integration | 3 | `backend/main.py` (one `include_router` per game), `frontend/hub.html` and `frontend/site.css` (the cards), the full test run, the smoke run, commits | Not started |
 
 ## Rules for parallel work
@@ -78,7 +78,51 @@ next wave codes against, anything left undone, anything it changed in a spec.
 
 ### A. Shared base
 
-*(pending)*
+Done 18 December 2026. `.venv/bin/python -m pytest -q tests/test_partyseats.py
+tests/test_partybank.py tests/test_partyserver.py tests/test_party_guards.py`:
+106 passed. **The full contract is the docstring of `backend/partyserver.py`,
+including a wiring sketch of a game server. Read it before writing a room.**
+
+- `partyseats.SeatStore(slug, code_length)`: seats keyed by account, the join
+  code and settings (saved; they survive a restart), `new_game_night()`. The
+  database is `var/<slug>.db`, or `RELAY_<SLUG>_DB` (the tests set
+  `:memory:` in `tests/conftest.py`). `Refused(ValueError)` is the refusal
+  the server shows a player. `checked_int` is for host settings.
+- `partybank.PromptBank(store, per_seat, validate, deck)`: players' prompts,
+  blind `review()`, tags, host edits and adds, spicy on/off, and
+  `draw(rounds, rng)` (the weighted plan, like `bsquiz.plan_rounds`). Deck ids
+  are content hashes, so retags survive reordering the file. The validator
+  must raise `partyseats.Refused`.
+- `partyserver.PartyServer(slug, *, title, store, make_room, host_key_env,
+  grace_seconds, tick_seconds, undo_seconds, max_players, bank=None,
+  player_moves=(), host_actions=(), on_player=None, on_host=None,
+  refusals=(), clock=time.monotonic)`. It serves `/<slug>`, `/<slug>host`
+  (the Bullshit Quiz key, cookie and login), `/api/<slug>/me`,
+  `/api/<slug>/join`, `/api/<slug>/prompt` (with a bank) and `/ws/<slug>`.
+  One clock task runs grace, undo and `room.tick(now)` against an injectable
+  clock.
+- The room protocol (`PartyRoom`): `phase` (`"lobby"` = joining open),
+  `refresh(seats)`, `on_connect`, `on_drop` (display only), `on_disconnect`
+  (the leaving rule), `tick(now) -> bool`, `public(viewer, now)` (viewer
+  None = the host). `players` in a snapshot carry `id`, `name`,
+  `connected`, `reconnecting`, `total`, for `Party.roster` and
+  `Party.leaderboard`.
+- Socket: the server sends `{"type": "state", "state": {...}}` or
+  `{"type": "error", "error": "..."}`. Clients send `request_state`,
+  `heartbeat`, `{"type": "host", "action": ...}` or a game's own
+  `player_moves`. The server handles `reset`, `undo_reset`, `new_game`,
+  `remove`, `drop` itself, and with a bank `tag`, `edit`, `add_prompt`,
+  `delete_prompt`, `spicy`.
+- `frontend/party-common.js` (`window.Party`): `h`, `mount`, `title`, `sub`,
+  `toast`, `api`, `connect(slug, query, handlers)`, the seat flow
+  (`findSeat`, `joinForm`, `signinLinks`), `clock`, `meter`, `leaderboard`,
+  `scoreLine`, `burst`, the host's `roster`, `joinCard`, `hostPanel`,
+  `undoBar`, `hostFoot`, and `play`, `buzz`, `muteButton`.
+- `frontend/party.css`: Bullshit Quiz's shared components under the same
+  `bs-` names; toon tokens only (a guard test refuses literal colours).
+
+Left out on purpose: Bullshit Quiz is not moved onto the base (its owner's
+call, PARTY_GAMES.md §4.1); `rounds` is each game's own host action.
 
 ### B. Hive Mind rules
 
