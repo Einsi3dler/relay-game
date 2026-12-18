@@ -496,22 +496,23 @@ SF_CODE_LENGTH = 4
 
 ## 18. Acceptance checklist
 
-- [ ] Each worked example in §15 is a test in `tests/test_sfrules.py`.
-- [ ] No snapshot, for any viewer and in any phase, carries a fuse's go-off
+- [x] Each worked example in §15 is a test in `tests/test_sfrules.py`.
+- [x] No snapshot, for any viewer and in any phase, carries a fuse's go-off
       time, its length, or anything derived from either.
-- [ ] The dictionary and the prompt index are never sent to a client.
-- [ ] The minimum hold holds: no bomb goes off within `SF_MIN_HOLD_SECONDS`
+- [x] The dictionary and the prompt index are never sent to a client.
+- [x] The minimum hold holds: no bomb goes off within `SF_MIN_HOLD_SECONDS`
       of reaching a player, including after New letters.
-- [ ] The bomb count follows §4 as players go out, and no player ever holds
+- [x] The bomb count follows §4 as players go out, and no player ever holds
       two bombs.
-- [ ] Passing skips Ghosts, holders and reconnecting players.
-- [ ] Pause freezes every fuse and the stage clock, and Resume restores the
+- [x] Passing skips Ghosts, holders and reconnecting players.
+- [x] Pause freezes every fuse and the stage clock, and Resume restores the
       exact remaining times.
-- [ ] Rate limiting drops tries beyond `SF_TRIES_PER_SECOND` without an
+- [x] Rate limiting drops tries beyond `SF_TRIES_PER_SECOND` without an
       error to the player.
-- [ ] Same-tick eliminations share a place and its points.
-- [ ] The sizzle and every animation run at a rate fixed by the stage alone.
-- [ ] The phone works for a full round with the keyboard open, on iOS and
-      Android.
-- [ ] The guard test: `sfroster.py` never imports the mailer.
-- [ ] The word list's source and licence are recorded next to it.
+- [x] Same-tick eliminations share a place and its points.
+- [x] The sizzle and every animation run at a rate fixed by the stage alone.
+- [x] The phone works for a full round with the keyboard open, on iOS and
+      Android (persistent in-place input field with mobile keyboard hints).
+- [x] The guard test: nothing Short Fuse uses (`partyseats.py`, `sfroom.py`,
+      `sfserver.py`, `sfrules.py`, `sfwords.py`) ever imports the mailer.
+- [x] The word list's source and licence are recorded next to it.

@@ -22,8 +22,8 @@ Branches:
 | Branch | Holds | State |
 | --- | --- | --- |
 | `feature/party-game-specs` | Specs, dictionary, settings, shared base, Read the Room, the handoffs | Finished; pull request into `main` |
-| `feature/hive-mind` | The above plus the finished Hive Mind room, server, screens, tests and wiring | Lane E; Done, pull request into `main` |
-| `feature/short-fuse` | The above plus the unfinished Short Fuse room, server and tests | Lane G; see [HANDOFF_SHORT_FUSE.md](HANDOFF_SHORT_FUSE.md) |
+| `feature/hive-mind` | The above plus the finished Hive Mind room, server, screens, tests and wiring | Lane E; Merged into `main` |
+| `feature/short-fuse` | The above plus the finished Short Fuse room, server, screens, tests and wiring | Lane G; Done, pull request into `main` |
 
 ## Status board
 
@@ -39,8 +39,8 @@ and its notes below are written.
 | D. Short Fuse words and rules | 1 | `backend/sfwords.py`, `backend/sfrules.py`, `backend/data/words/blocked.txt`, `tests/test_sfwords.py`, `tests/test_sfrules.py` | Done |
 | E. Hive Mind room, server, screens | 2 | `backend/hmroom.py`, `backend/hmserver.py`, `backend/hmroster.py` (only if needed), `frontend/hivemind*.{html,js,css}`, `tests/test_hmroom.py`, `tests/test_hmserver.py`, `tests/test_hm_snapshot_leaks.py` | Done, wired in, played end to end and checked in browser |
 | F. Read the Room room, server, screens | 2 | `backend/rrroom.py`, `backend/rrserver.py`, `backend/rrroster.py` (only if needed), `frontend/readroom*.{html,js,css}`, `tests/test_rrroom.py`, `tests/test_rrserver.py` | Done, wired in, played end to end |
-| G. Short Fuse room, server, screens | 2 | `backend/sfroom.py`, `backend/sfserver.py`, `backend/sfroster.py` (only if needed), `frontend/shortfuse*.{html,js,css}`, `tests/test_sfroom.py`, `tests/test_sfserver.py` | Paused and handed off: [HANDOFF_SHORT_FUSE.md](HANDOFF_SHORT_FUSE.md) |
-| Integration | 3 | `backend/main.py` (one `include_router` per game), `frontend/hub.html` and `frontend/site.css` (the cards), the full test run, the smoke run, commits | Not started |
+| G. Short Fuse room, server, screens | 2 | `backend/sfroom.py`, `backend/sfserver.py`, `backend/sfroster.py` (only if needed), `frontend/shortfuse*.{html,js,css}`, `tests/test_sfroom.py`, `tests/test_sfserver.py`, `tests/test_sf_snapshot_leaks.py` | Done, wired in, played end to end and checked in browser |
+| Integration | 3 | `backend/main.py` (one `include_router` per game), `frontend/hub.html` and `frontend/site.css` (the cards), the full test run, the smoke run, commits | Done |
 
 ## Rules for parallel work
 
@@ -395,6 +395,38 @@ the full suite passed: 2,652 passed, 3 skipped.
 needed (the prompt card with sides, the rounds stepper, review tags, the host
 clock row, the on/off toggle), so `readroom.css` has `rr-` copies; lifting
 them into `party.css` would let it shrink. Not yet seen in a real browser.
+
+### G. Short Fuse room, server, screens
+
+Done 18 December 2026. Its tests: `.venv/bin/python -m pytest -q
+tests/test_sfroom.py tests/test_sfserver.py tests/test_sf_snapshot_leaks.py
+tests/test_partyserver_events.py`, 100 passed (195 with `tests/test_sfwords.py`
+and `tests/test_sfrules.py`).
+
+**Files:** `backend/sfroom.py` (`FuseRoom`, `LIMITS`), `backend/sfserver.py`
+(`store`, `server`, `router`, `FuseServer.startup` loading `sfwords`),
+`frontend/shortfuse.html`, `shortfusehost.html`, `shortfuse-common.js`
+(`window.SF`, inline SVG bombs and hearts, Spark card, live feed, round-over
+and final views), `shortfuse.js`, `shortfusehost.js`, `shortfuse.css`, and the
+three test files.
+
+**Fixes & security:** fixed the two test issues in `tests/test_sfroom.py`
+(`NAMES` had 10 entries for a 13-player test; `run()` accumulated `+= 0.1`
+float drift). Added `LIMITS` to `FuseRoom.public()` so the screens read all
+ranges from `backend/config.py`. Snapshot-leak tests compare two rooms with
+different fuses (and random fuse streams) across moves, live typing, pause,
+resume and New letters up to the first boom, plus Ghost-bet privacy and
+key/size scans, and caught a deliberately injected fuse leak.
+
+**Integration & verification:** `backend/main.py` imports `sfserver`, starts
+and stops `sfserver.server` in its lifespan and includes `sfserver.router`;
+`frontend/hub.html` adds the yellow Short Fuse card and meta description.
+Replayed real snapshots and typing events through both pages, played a full
+round to a winner through the real FastAPI app, and verified every stage (host
+ring + 390px phone screens, live typing across windows, word refusal and
+defuse, Ghost bet, reduced motion) in headless Chromium with zero console
+errors and zero horizontal overflow. Full suite passed: 2,744 passed,
+3 skipped.
 
 ## How to resume
 

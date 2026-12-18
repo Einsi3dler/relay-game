@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6a3cf5">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Short Fuse</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap">
+  <link rel="stylesheet" href="/static/toon.css">
+  <link rel="stylesheet" href="/static/party.css">
+  <link rel="stylesheet" href="/static/shortfuse.css">
+</head>
+<body class="bs">
+
+  <header class="bs-bar">
+    <a class="bs-logo" href="/" aria-label="Back to all games">
+      <span class="bs-logo__top">SHORT</span>
+      <span class="bs-logo__bottom">FUSE</span>
+    </a>
+    <div class="bs-bar__end">
+      <span id="mute-slot"></span>
+      <span class="bs-chip" id="me-chip" hidden></span>
+    </div>
+  </header>
+
+  <main class="bs-main">
+
+    <!-- ----------------------------------------------------- loading --- -->
+    <section class="bs-stage" id="stage-loading">
+      <p class="bs-sub bs-sub--center">Finding your seat...</p>
+    </section>
+
+    <!-- ---------------------------------------------------- sign in --- -->
+    <section class="bs-stage" id="stage-signin" hidden>
+      <h1 class="bs-title">Sign in to play</h1>
+      <p class="bs-sub">Short Fuse runs on your Game Night account, so you can pick your seat back up from any device.</p>
+      <div class="bs-card bs-card--actions">
+        <a class="bs-btn bs-btn--go" id="signin-go" href="/login">Sign in</a>
+        <a class="bs-btn bs-btn--ghost" id="signup-go" href="/signup">Make an account</a>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------- join --- -->
+    <section class="bs-stage" id="stage-join" hidden>
+      <h1 class="bs-title">Join tonight's game</h1>
+      <p class="bs-sub" id="join-sub">Type the code the host shared in the group chat.</p>
+      <form class="bs-card bs-join" id="join-form">
+        <label class="bs-label" for="join-code">Join code</label>
+        <input class="bs-field bs-join__code" id="join-code" name="code" type="text"
+               maxlength="8" autocomplete="off" autocapitalize="characters"
+               spellcheck="false" placeholder="F7SE" required>
+        <p class="bs-error" id="join-error" aria-live="polite"></p>
+        <button class="bs-btn bs-btn--go" type="submit">Join</button>
+      </form>
+    </section>
+
+    <!-- ----------------------------------------------- started late --- -->
+    <section class="bs-stage" id="stage-late" hidden>
+      <h1 class="bs-title">The game has started.</h1>
+      <p class="bs-sub">It started before you joined, so there's no seat for you in this one. Catch the next game night.</p>
+    </section>
+
+    <!-- ------------------------------------------------------ lobby --- -->
+    <section class="bs-stage" id="stage-lobby" hidden>
+      <div class="bs-burst" aria-hidden="true">
+        <span>YOU'RE IN!</span>
+      </div>
+      <h1 class="bs-title bs-title--center">You're in.</h1>
+      <p class="bs-sub bs-sub--center">Warm up your spelling. The host starts the round when everyone's here.</p>
+      <div class="sf-lobbyhead">
+        <span class="bs-sticker" id="here-sticker">1 player in</span>
+        <span class="bs-sticker sf-lobbyhead__meta" id="lobby-meta"></span>
+      </div>
+    </section>
+
+    <!-- ---------------------------------------------------- playing --- -->
+    <!-- Built once and updated in place: the word field stays on screen and
+         focused for the whole round so iOS/Android keep the keyboard open
+         (docs/SHORT_FUSE.md §13.1). -->
+    <section class="bs-stage sf-play" id="stage-play" hidden>
+      <div class="bs-head sf-play__head">
+        <span class="bs-sticker" id="play-round">Round 1</span>
+        <span id="play-stage"></span>
+        <span id="play-clock"></span>
+        <span class="sf-play__hearts" id="play-hearts"></span>
+      </div>
+
+      <div id="play-alert" aria-live="polite"></div>
+      <div id="play-flash" aria-live="assertive"></div>
+
+      <div class="bs-card sf-action" id="play-action">
+        <div id="play-prompt"></div>
+        <form class="sf-word" id="word-form" autocomplete="off">
+          <label class="sf-sr" for="word-field">Type a word</label>
+          <div class="sf-word__row">
+            <input class="bs-field sf-word__field" id="word-field" type="text"
+                   maxlength="30" autocomplete="off" autocorrect="off"
+                   autocapitalize="off" spellcheck="false" enterkeyhint="send"
+                   placeholder="Wait for a bomb">
+            <button class="bs-btn bs-btn--inline bs-btn--go sf-word__go" id="word-go" type="submit">Send</button>
+          </div>
+          <p class="bs-error" id="word-error" aria-live="polite"></p>
+        </form>
+      </div>
+
+      <div id="play-bet"></div>
+      <div id="play-spark"></div>
+      <div id="play-feed"></div>
+    </section>
+
+    <!-- -------------------------------------------------------- game --- -->
+    <section class="bs-stage" id="stage-game" hidden></section>
+
+  </main>
+
+  <div class="bs-toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/static/party-common.js"></script>
+  <script src="/static/shortfuse-common.js"></script>
+  <script src="/static/shortfuse.js"></script>
+</body>
+</html>
