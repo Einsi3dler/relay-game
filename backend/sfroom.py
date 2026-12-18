@@ -161,6 +161,7 @@ class Bomb:
     relight: float = 0.0            # SECRET: when a boomed bomb may be lit again
     arrived: float = 0.0            # when the holder got it, or New letters (QUICKEST)
     turn: int = 0                   # one more for every holder and every New letters
+    pace: int = 0                   # coarse ticking urgency 0..3 near detonation
     boom: dict[str, Any] | None = None    # the last boom, for its beat on screen
     last: bool = False              # went off as the bomb count dropped: not lit again
 
@@ -401,6 +402,7 @@ class FuseRoom:
             raise Refused("Too late: it went off.")
         self._deal(bomb, at)
         bomb.goes_off = sfrules.on_arrival(bomb.goes_off, at)
+        bomb.pace = sfrules.fuse_pace(bomb.goes_off, at)
 
     # --- the players' moves -----------------------------------------------
 
@@ -512,6 +514,7 @@ class FuseRoom:
         bomb.holder = self.round.ring[seat]
         self._deal(bomb, at)
         bomb.goes_off = sfrules.on_arrival(bomb.goes_off, at)
+        bomb.pace = sfrules.fuse_pace(bomb.goes_off, at)
 
     def _relight(self, bomb: Bomb, at: float) -> bool:
         """Light a bomb for the next free player clockwise from its seat,
@@ -521,6 +524,7 @@ class FuseRoom:
                                       holding=self._holders(), reconnecting=self._reconnecting())
         if seat is None:
             bomb.state = WAITING
+            bomb.pace = 0
             bomb.relight = at
             return False
         bomb.state = LIT
@@ -529,6 +533,7 @@ class FuseRoom:
         bomb.boom = None
         self._deal(bomb, at)
         bomb.goes_off = sfrules.light(at, sfrules.stage_at(at), self.fuse_rng)
+        bomb.pace = sfrules.fuse_pace(bomb.goes_off, at)
         return True
 
     def _accept(self, player: Player, bomb: Bomb, word: str, at: float) -> None:
@@ -572,7 +577,7 @@ class FuseRoom:
                          "example": example.upper() if example else None, "out": out}
             player.booms += 1
             player.last_boom = dict(bomb.boom)
-            bomb.state, bomb.holder, bomb.prompt = BOOM, None, ""
+            bomb.state, bomb.holder, bomb.prompt, bomb.pace = BOOM, None, "", 0
             bomb.relight = sfrules.relight_at(at)
         alive = len(self.alive())
         for bomb in due:
@@ -594,7 +599,7 @@ class FuseRoom:
                                           holding=self._holders(but=bomb),
                                           reconnecting=self._reconnecting())
             if seat is None:
-                bomb.state, bomb.holder, bomb.prompt, bomb.relight = WAITING, None, "", at
+                bomb.state, bomb.holder, bomb.prompt, bomb.pace, bomb.relight = WAITING, None, "", 0, at
             else:
                 self._hand_to(bomb, seat, at)
         return changed
@@ -682,7 +687,19 @@ class FuseRoom:
         if len(self.alive()) <= 1:
             self._finish(now)
             return True
-        return self._relights(at) or changed
+        changed = self._relights(at) or changed
+        return self._paces(at) or changed
+
+    def _paces(self, at: float) -> bool:
+        """Update each lit bomb's coarse ticking urgency (0..3) so clients
+        speed up the tick right before boom without ever getting the fuse."""
+        changed = False
+        for bomb in self._lit():
+            pace = sfrules.fuse_pace(bomb.goes_off, at)
+            if pace != bomb.pace:
+                bomb.pace = pace
+                changed = True
+        return changed
 
     # --- what each viewer sees --------------------------------------------
 
@@ -761,7 +778,8 @@ class FuseRoom:
         fuse, nor when it comes back after a boom."""
         return {"id": bomb.id, "seat": bomb.seat, "state": bomb.state, "holder": bomb.holder,
                 "letters": bomb.prompt.upper() if bomb.state == LIT else None,
-                "turn": bomb.turn, "last": bomb.last,
+                "turn": bomb.turn, "pace": bomb.pace if bomb.state == LIT else 0,
+                "last": bomb.last,
                 "boom": dict(bomb.boom) if bomb.state == BOOM and bomb.boom else None}
 
     def _mine(self, player: Player) -> dict[str, Any]:

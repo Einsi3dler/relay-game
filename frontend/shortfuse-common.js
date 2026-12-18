@@ -8,9 +8,9 @@
  * (single center bomb + rotating pointer for 1 bomb; orbiting bombs along
  * the inner ring for 2+ bombs).
  *
- * Security rule (§6, §12): nothing here ever computes or animates a fuse
- * countdown. Spark animation rates are fixed per stage alone (CSS classes
- * sf-bomb--stage-0, sf-bomb--stage-1, sf-bomb--stage-2).
+ * Security rule (§6, §12): nothing here ever computes or shows a fuse
+ * countdown. The server only sends a coarse ticking `pace` (0..3) in the
+ * final seconds so the bomb ticking speeds up before detonation.
  *
  * Player text goes in through textContent only (Party.h's `text`).
  */
@@ -108,12 +108,15 @@
   }
 
   /* Round ink bomb with an offset shadow, wick, and sparking star in the
-     stage's colour. The spark animates at one fixed rate per stage alone. */
+     stage's colour. Coarse `pace` (0..3) accelerates the spark and shudder
+     in the final seconds alongside the ticking audio. */
   function bombSvg(stageIndex, opts) {
     var o = opts || {};
     var idx = Math.max(0, Math.min(2, stageIndex || 0));
+    var pace = Math.max(0, Math.min(3, o.pace || 0));
     var root = svg("svg", {
       "class": "sf-bomb sf-bomb--stage-" + idx +
+               (pace ? " sf-bomb--pace-" + pace : "") +
                (o.hero ? " sf-bomb--hero" : o.small ? " sf-bomb--sm" : "") +
                (o.paused ? " is-paused" : ""),
       viewBox: "0 0 88 88",
@@ -230,7 +233,7 @@
     var seatNodes = {};         // playerId -> { li, avatar, name, hearts, spark, away, typing, boom }
     var orbiterNodes = {};      // bombId -> { el, bombSlot, letters, boomEl, deg, stageIdx, paused }
     var pointerDeg = null;
-    var hubBombState = { stageIdx: -1, paused: null, turn: null };
+    var hubBombState = { stageIdx: -1, paused: null, pace: -1, turn: null };
 
     function seatAngle(seatIndex, total, viewerIndex) {
       if (viewerIndex >= 0) {
@@ -306,10 +309,12 @@
       entry.arrow.style.transform = "rotate(" + (entry.deg + 90).toFixed(1) + "deg)";
       entry.el.classList.toggle("is-boom", b.state === "boom");
       entry.el.hidden = b.state === "waiting";
-      if (entry.stageIdx !== stageIdx || entry.paused !== paused) {
+      var pace = b.state === "lit" ? (b.pace || 0) : 0;
+      if (entry.stageIdx !== stageIdx || entry.paused !== paused || entry.pace !== pace) {
         entry.stageIdx = stageIdx;
         entry.paused = paused;
-        P.mount(entry.bombSlot, [bombSvg(stageIdx, { small: true, paused: paused })]);
+        entry.pace = pace;
+        P.mount(entry.bombSlot, [bombSvg(stageIdx, { small: true, paused: paused, pace: pace })]);
       }
       entry.letters.textContent = b.state === "boom" ? "BOOM!" : (b.letters || "");
     }
@@ -439,10 +444,13 @@
         } else {
           hubBoom.hidden = true;
           hubBombSlot.hidden = false;
-          if (hubBombState.stageIdx !== stageIdx || hubBombState.paused !== paused) {
+          var hubPace = isLit ? (single.pace || 0) : 0;
+          if (hubBombState.stageIdx !== stageIdx || hubBombState.paused !== paused ||
+              hubBombState.pace !== hubPace) {
             hubBombState.stageIdx = stageIdx;
             hubBombState.paused = paused;
-            P.mount(hubBombSlot, [bombSvg(stageIdx, { hero: true, paused: paused })]);
+            hubBombState.pace = hubPace;
+            P.mount(hubBombSlot, [bombSvg(stageIdx, { hero: true, paused: paused, pace: hubPace })]);
           }
           hubLetters.hidden = !isLit;
           if (isLit) {
@@ -649,12 +657,270 @@
     });
   }
 
+  /* --------------------------------------------------- bomb audio engine -- */
+
+  /* Synthesised loud bomb ticking (accelerating with the bomb's coarse `pace`
+     0..3) and a multi-layered explosion sound on BOOM, using Web Audio with
+     a DynamicsCompressorNode so loud hits stay punchy without harsh clipping. */
+  var sound = (function () {
+    var comp = null;
+    var compCtx = null;
+    var noiseBuf = null;
+    var noiseCtx = null;
+    var tickTimer = null;
+    var active = false;
+    var tickPhase = false;
+    var curPace = 0;
+    var curStage = 0;
+    var curLoud = true;
+    var lastTickAt = 0;
+    var lastSyncState = null;
+    var lastSyncOpts = null;
+
+    function outputNode(a) {
+      if (comp && compCtx === a) return comp;
+      if (typeof a.createDynamicsCompressor === "function") {
+        comp = a.createDynamicsCompressor();
+        comp.threshold.setValueAtTime(-10, a.currentTime);
+        comp.knee.setValueAtTime(12, a.currentTime);
+        comp.ratio.setValueAtTime(8, a.currentTime);
+        comp.attack.setValueAtTime(0.002, a.currentTime);
+        comp.release.setValueAtTime(0.15, a.currentTime);
+        comp.connect(a.destination);
+        compCtx = a;
+        return comp;
+      }
+      return a.destination;
+    }
+
+    function getNoiseBuffer(a) {
+      if (noiseBuf && noiseCtx === a) return noiseBuf;
+      var len = Math.floor(a.sampleRate * 1.25);
+      var buf = a.createBuffer(1, len, a.sampleRate);
+      var data = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      noiseBuf = buf;
+      noiseCtx = a;
+      return buf;
+    }
+
+    function intervalFor(pace, stageIdx) {
+      if (pace >= 3) return 100;
+      if (pace === 2) return 175;
+      if (pace === 1) return 310;
+      return stageIdx >= 2 ? 420 : stageIdx === 1 ? 520 : 640;
+    }
+
+    function playTick(pace, loud) {
+      if (P.isMuted && P.isMuted()) return;
+      var a = P.audioContext ? P.audioContext() : null;
+      if (!a) return;
+      try {
+        var dest = outputNode(a);
+        var t = a.currentTime;
+        var vol = loud ? 1.0 : 0.78;
+        tickPhase = !tickPhase;
+
+        // 1. Sharp metallic clockwork click (bandpass noise burst)
+        var clickSrc = a.createBufferSource();
+        clickSrc.buffer = getNoiseBuffer(a);
+        var clickFilter = a.createBiquadFilter();
+        clickFilter.type = "bandpass";
+        clickFilter.frequency.setValueAtTime((tickPhase ? 2600 : 1950) + pace * 380, t);
+        clickFilter.Q.setValueAtTime(4.5, t);
+        var clickGain = a.createGain();
+        clickGain.gain.setValueAtTime(0.62 * vol, t);
+        clickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.026);
+        clickSrc.connect(clickFilter).connect(clickGain).connect(dest);
+        clickSrc.start(t);
+        clickSrc.stop(t + 0.032);
+
+        // 2. Loud resonant tick-tock body knock
+        var knock = a.createOscillator();
+        var knockGain = a.createGain();
+        var base = (tickPhase ? 1120 : 880) + pace * 180;
+        knock.type = "triangle";
+        knock.frequency.setValueAtTime(base, t);
+        knock.frequency.exponentialRampToValueAtTime(base * 0.44, t + 0.042);
+        knockGain.gain.setValueAtTime(0.48 * vol, t);
+        knockGain.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+        knock.connect(knockGain).connect(dest);
+        knock.start(t);
+        knock.stop(t + 0.05);
+
+        // 3. Crisp mechanical edge
+        var edge = a.createOscillator();
+        var edgeGain = a.createGain();
+        var edgeFreq = (tickPhase ? 1850 : 1420) + pace * 260;
+        edge.type = "square";
+        edge.frequency.setValueAtTime(edgeFreq, t);
+        edge.frequency.exponentialRampToValueAtTime(edgeFreq * 0.6, t + 0.018);
+        edgeGain.gain.setValueAtTime(0.22 * vol, t);
+        edgeGain.gain.exponentialRampToValueAtTime(0.001, t + 0.02);
+        edge.connect(edgeGain).connect(dest);
+        edge.start(t);
+        edge.stop(t + 0.024);
+
+        // 4. Urgent time-bomb warning pip when near explosion (pace 2 & 3)
+        if (pace >= 2) {
+          var pip = a.createOscillator();
+          var pipGain = a.createGain();
+          var pipFreq = pace >= 3 ? 2150 : 1620;
+          pip.type = "sine";
+          pip.frequency.setValueAtTime(pipFreq, t);
+          pipGain.gain.setValueAtTime((pace >= 3 ? 0.34 : 0.24) * vol, t);
+          pipGain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+          pip.connect(pipGain).connect(dest);
+          pip.start(t);
+          pip.stop(t + 0.06);
+        }
+      } catch (e) { /* audio is decoration */ }
+    }
+
+    function playBoom() {
+      if (P.isMuted && P.isMuted()) return;
+      var a = P.audioContext ? P.audioContext() : null;
+      if (!a) return;
+      try {
+        var dest = outputNode(a);
+        var t = a.currentTime;
+        var buf = getNoiseBuffer(a);
+
+        // 1. Sharp detonation crack
+        var crack = a.createBufferSource();
+        crack.buffer = buf;
+        var crackHp = a.createBiquadFilter();
+        crackHp.type = "highpass";
+        crackHp.frequency.setValueAtTime(850, t);
+        var crackGain = a.createGain();
+        crackGain.gain.setValueAtTime(0.9, t);
+        crackGain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+        crack.connect(crackHp).connect(crackGain).connect(dest);
+        crack.start(t);
+        crack.stop(t + 0.12);
+
+        // 2. Massive roaring blast wave (sweeping low-pass noise)
+        var blast = a.createBufferSource();
+        blast.buffer = buf;
+        var blastLp = a.createBiquadFilter();
+        blastLp.type = "lowpass";
+        blastLp.frequency.setValueAtTime(1600, t);
+        blastLp.frequency.exponentialRampToValueAtTime(75, t + 1.05);
+        blastLp.Q.setValueAtTime(1.6, t);
+        var blastGain = a.createGain();
+        blastGain.gain.setValueAtTime(1.0, t);
+        blastGain.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+        blast.connect(blastLp).connect(blastGain).connect(dest);
+        blast.start(t);
+        blast.stop(t + 1.15);
+
+        // 3. Deep sub-bass shockwave thump
+        var sub = a.createOscillator();
+        var subGain = a.createGain();
+        sub.type = "sine";
+        sub.frequency.setValueAtTime(135, t);
+        sub.frequency.exponentialRampToValueAtTime(26, t + 0.68);
+        subGain.gain.setValueAtTime(0.95, t);
+        subGain.gain.exponentialRampToValueAtTime(0.001, t + 0.72);
+        sub.connect(subGain).connect(dest);
+        sub.start(t);
+        sub.stop(t + 0.75);
+
+        // 4. Gritty low-end punch
+        var grit = a.createOscillator();
+        var gritLp = a.createBiquadFilter();
+        gritLp.type = "lowpass";
+        gritLp.frequency.setValueAtTime(340, t);
+        gritLp.frequency.exponentialRampToValueAtTime(55, t + 0.52);
+        var gritGain = a.createGain();
+        grit.type = "sawtooth";
+        grit.frequency.setValueAtTime(92, t);
+        grit.frequency.exponentialRampToValueAtTime(24, t + 0.52);
+        gritGain.gain.setValueAtTime(0.5, t);
+        gritGain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+        grit.connect(gritLp).connect(gritGain).connect(dest);
+        grit.start(t);
+        grit.stop(t + 0.58);
+      } catch (e) { /* audio is decoration */ }
+    }
+
+    function scheduleNext(delayMs) {
+      clearTimeout(tickTimer);
+      tickTimer = null;
+      if (!active) return;
+      tickTimer = setTimeout(function () {
+        if (!active) return;
+        lastTickAt = Date.now();
+        playTick(curPace, curLoud);
+        scheduleNext(intervalFor(curPace, curStage));
+      }, Math.max(15, delayMs));
+    }
+
+    function stop() {
+      active = false;
+      clearTimeout(tickTimer);
+      tickTimer = null;
+    }
+
+    function sync(state, opts) {
+      lastSyncState = state || null;
+      lastSyncOpts = opts || null;
+      if (!state || state.phase !== "playing" || state.paused || (P.isMuted && P.isMuted())) {
+        stop();
+        return;
+      }
+      var lit = (state.bombs || []).filter(function (b) { return b.state === "lit"; });
+      if (!lit.length) {
+        stop();
+        return;
+      }
+      var isHost = !!(opts && opts.isHost);
+      var myBombId = (!isHost && state.me && state.me.holding != null) ? state.me.holding : null;
+      var focus = myBombId != null
+        ? lit.filter(function (b) { return b.id === myBombId; })[0]
+        : null;
+      var pace = 0;
+      if (focus) {
+        pace = focus.pace || 0;
+      } else {
+        lit.forEach(function (b) { if ((b.pace || 0) > pace) pace = b.pace || 0; });
+      }
+      var stageIdx = state.stage ? state.stage.index : 0;
+      var loud = isHost || !!focus;
+      var prevGap = intervalFor(curPace, curStage);
+      var nextGap = intervalFor(pace, stageIdx);
+      curPace = pace;
+      curStage = stageIdx;
+      curLoud = loud;
+
+      if (!active) {
+        active = true;
+        lastTickAt = Date.now();
+        playTick(curPace, curLoud);
+        scheduleNext(nextGap);
+      } else if (nextGap < prevGap) {
+        // Bomb just sped up: trim the pending wait immediately!
+        var elapsed = Date.now() - lastTickAt;
+        scheduleNext(Math.max(15, nextGap - elapsed));
+      }
+    }
+
+    if (P.onMute) {
+      P.onMute(function (isMutedNow) {
+        if (isMutedNow) stop();
+        else if (lastSyncState) sync(lastSyncState, lastSyncOpts);
+      });
+    }
+
+    return { sync: sync, stop: stop, playTick: playTick, playBoom: playBoom };
+  })();
+
   global.SF = {
     svg: svg, joinNames: joinNames, plural: plural, initials: initials,
     formatSeconds: formatSeconds, roundClock: roundClock,
     heartSvg: heartSvg, hearts: hearts, bombSvg: bombSvg,
     stageSticker: stageSticker, createArena: createArena,
     sparkCard: sparkCard, roundOver: roundOver, finalScreen: finalScreen,
-    paintTyping: paintTyping
+    paintTyping: paintTyping, sound: sound
   };
 })(window);

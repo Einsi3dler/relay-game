@@ -440,9 +440,11 @@
   var MUTE_KEY = "party.muted";
   var audio = null;
   var muted = false;
+  var muteListeners = [];
   try { muted = localStorage.getItem(MUTE_KEY) === "1"; } catch (e) { /* fine */ }
 
   function ctx() {
+    if (muted) return null;
     if (!audio) {
       var Ctor = global.AudioContext || global.webkitAudioContext;
       if (!Ctor) return null;
@@ -452,7 +454,12 @@
     return audio;
   }
 
-  document.addEventListener("pointerdown", function () { if (!muted) ctx(); }, { once: true });
+  function unlockAudio() { if (!muted) ctx(); }
+  document.addEventListener("pointerdown", unlockAudio);
+  document.addEventListener("keydown", unlockAudio);
+
+  function isMuted() { return muted; }
+  function onMute(fn) { if (typeof fn === "function") muteListeners.push(fn); }
 
   /* One note: a pitch slide with a quick decay. */
   function tone(freq, endFreq, start, length, type, volume) {
@@ -505,6 +512,7 @@
       muted = !muted;
       try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch (e) { /* fine */ }
       paint();
+      muteListeners.forEach(function (fn) { try { fn(muted); } catch (e) { /* fine */ } });
       if (!muted) play("pop");
     });
     paint();
@@ -520,6 +528,7 @@
     signinLinks: signinLinks, joinForm: joinForm,
     clock: clock, meter: meter, leaderboard: leaderboard, scoreLine: scoreLine, burst: burst,
     roster: roster, joinCard: joinCard, hostPanel: hostPanel, undoBar: undoBar, hostFoot: hostFoot,
-    play: play, buzz: buzz, muteButton: muteButton
+    play: play, buzz: buzz, muteButton: muteButton,
+    audioContext: ctx, isMuted: isMuted, onMute: onMute
   };
 })(window);

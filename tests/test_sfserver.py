@@ -390,3 +390,10 @@ def test_the_pages_load_toon_then_party_then_the_game(page, script):
     assert order == sorted(order)
     assert '<body class="bs' in html and "bullshit" not in html
     assert ">SHORT<" in html and ">FUSE<" in html
+
+
+def test_player_screen_has_no_timer():
+    html = (REPO / "frontend" / "shortfuse.html").read_text(encoding="utf-8")
+    js = (REPO / "frontend" / "shortfuse.js").read_text(encoding="utf-8")
+    assert "play-clock" not in html
+    assert "roundClock" not in js

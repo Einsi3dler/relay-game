@@ -567,6 +567,7 @@ SF_STAGES = (                  # (starts at second, fuse range in s, letters mix
 )
 SF_STAGE_NAMES = ("Slow burn", "Burning", "SHORT FUSE")
 SF_MIN_HOLD_SECONDS = 4
+SF_PACE_THRESHOLDS = (5.5, 3.0, 1.4)  # seconds left -> ticking pace 1, 2, 3 (0 above)
 SF_BOOM_SECONDS = 2
 SF_PROMPT_LENGTHS = (2, 3)
 SF_PROMPT_MIN_SOLUTIONS = 50

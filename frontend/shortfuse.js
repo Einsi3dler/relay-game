@@ -42,7 +42,6 @@
     playStage: document.getElementById("stage-play"),
     playRound: document.getElementById("play-round"),
     playStageSlot: document.getElementById("play-stage"),
-    playClock: document.getElementById("play-clock"),
     playHearts: document.getElementById("play-hearts"),
     playAlert: document.getElementById("play-alert"),
     playArena: document.getElementById("play-arena"),
@@ -230,7 +229,6 @@
 
     el.playRound.textContent = "Round " + s.round + " of " + s.rounds;
     P.mount(el.playStageSlot, [SF.stageSticker(s.stage)]);
-    P.mount(el.playClock, [SF.roundClock(s.clock)]);
     P.mount(el.playHearts, inPlay ? [SF.hearts(mine.lives, s.hearts, false)] : []);
 
     var alerts = [];
@@ -346,7 +344,16 @@
     if (!before || after.phase === "lobby") return;
     if (after.phase === "over" || after.phase === "final") {
       if (before.phase !== after.phase) {
-        P.play("fanfare");
+        var finalBoom = after.phase === "over" && after.result &&
+                        after.result.booms && after.result.booms.length > 0;
+        if (finalBoom) {
+          SF.sound.playBoom();
+          var myBoom = (after.me && after.me.booms > ((before.me && before.me.booms) || 0));
+          if (myBoom) P.buzz([160, 50, 200]);
+          setTimeout(function () { P.play("fanfare"); }, 650);
+        } else {
+          P.play("fanfare");
+        }
         if (after.phase === "final" && (after.winners || []).indexOf(after.you) !== -1) {
           P.buzz([80, 40, 80, 40, 80]);
         }
@@ -357,9 +364,17 @@
     var bm = before.me || {};
     var am = after.me || {};
 
+    var anyNewBoom = (after.bombs || []).some(function (b) {
+      if (b.state !== "boom") return false;
+      var old = (before.bombs || []).filter(function (ob) { return ob.id === b.id; })[0];
+      return !old || old.state !== "boom";
+    });
+    if (anyNewBoom || am.booms > (bm.booms || 0)) {
+      SF.sound.playBoom();
+    }
+
     if (am.booms > (bm.booms || 0) && am.last_boom) {
-      P.play("stamp");
-      P.buzz([120, 40, 120]);
+      P.buzz([160, 50, 200]);
       var b = am.last_boom;
       showFlash(h("div", { "class": "bs-card sf-flash sf-flash--boom" },
         h("div", { "class": "bs-burst sf-burst sf-burst--mini", "aria-hidden": "true" },
@@ -398,6 +413,7 @@
         });
         cue(live, state);
         live = state;
+        SF.sound.sync(live, { isHost: false });
         render();
         if (moved && stage === "game") window.scrollTo(0, 0);
       },
@@ -418,6 +434,7 @@
         P.toast(text);
       },
       onClosed: function (code) {
+        SF.sound.stop();
         if (code === P.CLOSE.KICKED) {
           socket = null;
           me = null;

@@ -209,7 +209,16 @@
     if (!before) return;
     if (before.phase !== after.phase) {
       if (after.phase === "playing" && before.phase === "lobby") P.play("turn");
-      else if (after.phase === "over" || after.phase === "final") P.play("fanfare");
+      else if (after.phase === "over" || after.phase === "final") {
+        var finalBoom = after.phase === "over" && after.result &&
+                        after.result.booms && after.result.booms.length > 0;
+        if (finalBoom) {
+          SF.sound.playBoom();
+          setTimeout(function () { P.play("fanfare"); }, 650);
+        } else {
+          P.play("fanfare");
+        }
+      }
       return;
     }
     if (after.phase !== "playing") return;
@@ -218,7 +227,7 @@
       var old = (before.bombs || []).filter(function (ob) { return ob.id === b.id; })[0];
       return !old || old.state !== "boom";
     });
-    if (newBoom) P.play("stamp");
+    if (newBoom) SF.sound.playBoom();
     else if ((after.recent || []).length && (!before.recent || !before.recent.length ||
              after.recent[0].word !== before.recent[0].word)) {
       P.play("pop");
@@ -234,6 +243,7 @@
       });
       cue(live, state);
       live = state;
+      SF.sound.sync(live, { isHost: true });
       render();
       if (moved) window.scrollTo(0, 0);
     },
@@ -244,6 +254,7 @@
     },
     onError: P.toast,
     onClosed: function (code) {
+      SF.sound.stop();
       P.toast(code === P.CLOSE.SUPERSEDED ? "The host screen opened in another tab."
                                          : "Sign in with the host key again.");
     }
