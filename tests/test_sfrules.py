@@ -83,6 +83,15 @@ def test_example_b_the_minimum_hold():
     assert config.SF_MIN_HOLD_SECONDS == 4
 
 
+def test_fuse_pace_steps_up_only_inside_final_warning_thresholds():
+    t1, t2, t3 = config.SF_PACE_THRESHOLDS
+    assert sfrules.fuse_pace(20.0, 20.0 - t1 - 0.1) == 0
+    assert sfrules.fuse_pace(20.0, 20.0 - t1) == 1
+    assert sfrules.fuse_pace(20.0, 20.0 - t2) == 2
+    assert sfrules.fuse_pace(20.0, 20.0 - t3) == 3
+    assert sfrules.fuse_pace(20.0, 20.0) == 3
+
+
 # --- §15 Example C: a round's points ---------------------------------------
 
 def test_example_c_points():

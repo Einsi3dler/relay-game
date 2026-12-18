@@ -131,6 +131,21 @@ def gone_off(goes_off: float, at: float) -> bool:
     return at >= goes_off
 
 
+def fuse_pace(goes_off: float, at: float) -> int:
+    """Coarse ticking urgency (0..len(SF_PACE_THRESHOLDS)) for audio feedback.
+
+    0 is steady ticking; higher numbers step up the tick tempo in the final
+    seconds before detonation without exposing the fuse length or exact
+    seconds remaining.
+    """
+    left = goes_off - at
+    pace = 0
+    for cutoff in config.SF_PACE_THRESHOLDS:
+        if left <= cutoff:
+            pace += 1
+    return pace
+
+
 def relight_at(boom_at: float) -> float:
     """When a bomb that went off at `boom_at` is lit again (§6.3)."""
     return boom_at + config.SF_BOOM_SECONDS

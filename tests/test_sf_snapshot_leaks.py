@@ -121,7 +121,15 @@ def drive_until_boom(fuse_rng: random.Random, *, n: int = 8, seed: int = 11):
     return frames, events, None
 
 
-# --- differential 1: fuses are completely invisible until BOOM --------------
+# --- differential 1: fuses stay hidden until coarse final-seconds pace ------
+
+def _strip_pace(view: dict[str, Any]) -> dict[str, Any]:
+    copy = json.loads(json.dumps(view))
+    for b in copy.get("bombs") or []:
+        assert isinstance(b.get("pace"), int) and 0 <= b["pace"] <= len(config.SF_PACE_THRESHOLDS)
+        b.pop("pace", None)
+    return copy
+
 
 @pytest.mark.parametrize("viewer", VIEWERS)
 def test_no_viewer_can_tell_a_short_fuse_from_a_long_fuse_before_boom(viewer):
@@ -130,11 +138,17 @@ def test_no_viewer_can_tell_a_short_fuse_from_a_long_fuse_before_boom(viewer):
     assert short_boom is not None
     assert long_boom is None or long_boom > short_boom
 
-    # Compare every frame and event up to when the shorter fuse boomed!
+    # Before the short fuse enters its final coarse warning window (SF_PACE_THRESHOLDS[0]),
+    # snapshots must be 100% identical including pace == 0. Inside the warning window, ONLY
+    # the coarse integer `pace` (0..3) may differ — never any other key or timing field.
     assert len(short_frames) >= 8
+    warn_cutoff = short_boom - int(config.SF_PACE_THRESHOLDS[0] / STEP)
     for (label_a, va), (label_b, vb) in zip(short_frames, long_frames):
         assert label_a == label_b
-        assert va[viewer] == vb[viewer], f"viewer {viewer!r} saw a fuse leak at {label_a!r}"
+        assert _strip_pace(va[viewer]) == _strip_pace(vb[viewer]), (
+            f"viewer {viewer!r} saw a fuse leak outside coarse pace at {label_a!r}")
+        if label_a.startswith("tick ") and int(label_a.split()[1]) < warn_cutoff:
+            assert va[viewer] == vb[viewer], f"viewer {viewer!r} saw early pace at {label_a!r}"
     assert short_events == long_events[: len(short_events)]
 
 
@@ -149,7 +163,8 @@ def test_random_fuse_streams_produce_identical_snapshots_until_first_boom(viewer
         la, va = frames_a[idx]
         lb, vb = frames_b[idx]
         assert la == lb
-        assert va[viewer] == vb[viewer], f"viewer {viewer!r} saw a fuse leak at {la!r}"
+        assert _strip_pace(va[viewer]) == _strip_pace(vb[viewer]), (
+            f"viewer {viewer!r} saw a fuse leak outside coarse pace at {la!r}")
     shared_ev = min(len(events_a), len(events_b))
     assert events_a[:shared_ev] == events_b[:shared_ev]
 

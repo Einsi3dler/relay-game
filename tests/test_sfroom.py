@@ -701,7 +701,7 @@ def test_snapshot_shapes_per_phase_and_viewer():
     assert set(host["players"][0]) == {"id", "name", "connected", "reconnecting", "total",
                                        "in_round", "lives", "out", "spark", "defused", "holding"}
     assert set(host["bombs"][0]) == {"id", "seat", "state", "holder", "letters", "turn",
-                                     "last", "boom"}
+                                     "pace", "last", "boom"}
     holder = bomb(room).holder
     me = room.public(holder, T0)["me"]
     assert me["status"] == IN and me["holding"] == 1 and me["nearest"] is None
@@ -728,6 +728,24 @@ def test_the_final_two_is_called():
     room.on_disconnect(room.round.ring[2])
     room.tick(now(room))
     assert room.public(None, now(room))["final_two"] is True
+
+
+def test_bomb_pace_steps_up_before_boom_and_freezes_while_paused():
+    room = room_of(3, fuse=15.0)
+    t = now(room)
+    assert room.public(None, t)["bombs"][0]["pace"] == 0
+    seen = [0]
+    for _ in range(155):
+        t = round(t + config.SF_TICK_SECONDS, 6)
+        changed = room.tick(t)
+        b = room.public(None, t)["bombs"][0]
+        if b["state"] == BOOM:
+            assert b["pace"] == 0
+            break
+        if b["pace"] != seen[-1]:
+            assert changed, "pace transitions must signal a broadcast"
+            seen.append(b["pace"])
+    assert seen == [0, 1, 2, 3]
 
 
 def test_the_round_clock_and_stage_are_public_in_whole_seconds():

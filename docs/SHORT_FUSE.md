@@ -174,11 +174,12 @@ list for the rest is the owner's question (§14).
 ### 6.1 Hidden and random
 
 When a bomb is lit, the server draws its fuse at random from the current
-stage's range and stores the moment it will go off. **That moment is never
-sent to any client, on any key.** A phone that knew it could show a
-countdown, and the game would be over. The client draws the bomb sparking at
-a steady rate for the stage, and nothing on the screen depends on the time
-left.
+stage's range and stores the moment it will go off. **That moment and the fuse
+length are never sent to any client, on any key.** A phone never gets a
+countdown. To make the bomb sound alive, the server only exposes a coarse
+ticking `pace` (`0` steady, stepping `1` → `2` → `3` in the final seconds via
+`SF_PACE_THRESHOLDS`) so the ticking sound speeds up right before detonation,
+while the exact fuse length and deadline remain hidden on the server.
 
 **The minimum hold.** When a bomb arrives, the holder always gets at least
 `SF_MIN_HOLD_SECONDS` (4) before it can go off. If the fuse would end sooner,
