@@ -352,6 +352,11 @@
     return nodes;
   }
 
+  function joinNames(names) {
+    return names.length <= 2 ? names.join(" and ")
+      : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+  }
+
   function final(s) {
     var winners = s.winners || [];
     var names = winners.map(function (id) { return P.nameOf(s, id); });
@@ -359,7 +364,7 @@
     return [
       P.burst(won ? "YOU WIN!" : "GAME OVER"),
       P.title(names.length > 1 ? "Joint winners" : "The winner", true),
-      P.sub(names.join(" and ") || "Nobody", true),
+      P.sub(joinNames(names) || "Nobody", true),
       won ? P.sub(names.length > 1 ? "You're one of them. Take a bow." : "That's you. Take a bow.", true) : null,
       P.leaderboard(s, "Final scores")
     ];
@@ -398,6 +403,9 @@
       return;
     }
     if (live.phase === "lobby") {
+      clearTimeout(saveTimer);
+      answerRound = null;
+      lastSent = null;
       Hive.idle();
       show("lobby");
       paintLobby();
@@ -412,6 +420,7 @@
       if (arriving) window.scrollTo(0, 0);
       return;
     }
+    clearTimeout(saveTimer);
     if (live.phase !== "reveal") Hive.idle();
     show("game");
     P.mount(el.game, screen(live));
@@ -464,6 +473,9 @@
           me = null;
           live = null;
           slots = [];
+          answerRound = null;
+          lastSent = null;
+          clearTimeout(saveTimer);
           showJoin("You're not in the lobby any more. If that was a mistake, join again with the code.");
           return;
         }

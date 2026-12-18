@@ -174,7 +174,7 @@
   function pointsEach(s, g) {
     var first = g.answers[0] && s.result.scores[g.answers[0].player];
     if (!first) return "";
-    return "+" + first.points + (g.size > 1 ? " each" : "");
+    return P.signed(first.points) + (g.size > 1 ? " each" : "");
   }
 
   function comb(s, g, kind) {
@@ -200,7 +200,8 @@
       h("div", { "class": "hm-group__head" },
         h("span", { "class": "hm-group__count",
                     text: groups.length === 1 ? "Nobody else said this" : "Nobody else said these" }),
-        h("span", { "class": "hm-group__pts", text: pointsEach(s, groups[0]) + " each" })),
+        h("span", { "class": "hm-group__pts",
+                    text: pointsEach(s, groups[0]) + (groups.length > 1 ? " each" : "") })),
       h("ul", { "class": "hm-comb hm-scatter" }, groups.map(function (g) {
         var a = g.answers[0];
         return cell({ kind: "lone", text: a.text, name: P.nameOf(s, a.player), you: a.player === s.you });

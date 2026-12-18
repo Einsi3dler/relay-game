@@ -330,6 +330,11 @@
     ];
   }
 
+  function joinNames(names) {
+    return names.length <= 2 ? names.join(" and ")
+      : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+  }
+
   function finalStage(s) {
     var names = (s.winners || []).map(function (id) { return P.nameOf(s, id); });
     var best = (s.standings || [])[0];
@@ -337,7 +342,7 @@
     return [
       P.burst("GAME OVER"),
       P.title(names.length > 1 ? "Joint winners" : "The winner", true),
-      P.sub(!names.length ? "Nobody" : names.length > 1 ? names.join(" and ") + ", on " + points + " each."
+      P.sub(!names.length ? "Nobody" : names.length > 1 ? joinNames(names) + ", on " + points + " each."
                                      : names[0] + ", with " + points + ".", true),
       P.leaderboard(s, "Final scores")
     ];
@@ -467,7 +472,9 @@
         h("button", { "class": "bs-btn bs-btn--inline", type: "button", text: "Cancel", onclick: close }),
         h("button", { "class": "bs-btn bs-btn--inline bs-btn--go", type: "button", text: "Save",
                       onclick: function () {
-                        host("edit", { prompt: item.id, payload: { text: clean(field.value) } });
+                        var text = clean(field.value);
+                        if (!text) { P.toast("Write the prompt first."); return; }
+                        host("edit", { prompt: item.id, payload: { text: text } });
                         close();
                       } })));
   }
