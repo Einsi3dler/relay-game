@@ -17,7 +17,11 @@ from backend import config, sfroom, sfrules, sfwords
 from backend.partyseats import Refused, Seat
 from backend.sfroom import BOOM, GHOST, IN, LIT, WATCHING, FuseRoom, WordRefused
 
-NAMES = ["Ama", "Ben", "Chi", "Dee", "Eli", "Fay", "Gus", "Hal", "Ida", "Jo"]
+NAMES = [
+    "Ama", "Ben", "Chi", "Dee", "Eli", "Fay", "Gus", "Hal", "Ida", "Jo",
+    "Kit", "Lu", "Max", "Ned", "Oz", "Pip", "Quin", "Rae", "Sam", "Tom",
+    "Uma", "Vic", "Wes", "Xia", "Yao", "Zed", "Ada", "Bex", "Cal", "Dot",
+]
 T0 = 1000.0
 STEP = config.SF_TICK_SECONDS
 
@@ -61,10 +65,10 @@ def room_of(n: int, fuse: float = 20.0, seed: int = 7, start: bool = True, **kw)
 
 
 def run(room: FuseRoom, until: float) -> None:
-    """Tick ten times a second up to round time... no: up to wall time
-    T0 + `until`, as the server would."""
+    """Tick ten times a second up to wall time T0 + `until`, as the server
+    would, without accumulating binary-float drift in `+= 0.1`."""
     while room.clock.t + STEP <= T0 + until + 1e-9:
-        room.clock.t += STEP
+        room.clock.t = round(room.clock.t + STEP, 6)
         room.tick(room.clock.t)
 
 
@@ -687,12 +691,12 @@ def test_snapshot_shapes_per_phase_and_viewer():
     room = room_of(3, start=False)
     lobby = room.public(None, T0)
     assert set(lobby) == {"phase", "round", "rounds", "hearts", "players", "here", "past",
-                          "min_players", "can_start"}
+                          "limits", "min_players", "can_start"}
     assert room.public("s0", T0)["me"] == {"status": None}
     room.start(T0)
     host = room.public(None, T0)
     assert set(host) == {"phase", "round", "rounds", "hearts", "players", "here", "past",
-                         "ring", "bombs", "clock", "stage", "paused", "alive", "seated",
+                         "limits", "ring", "bombs", "clock", "stage", "paused", "alive", "seated",
                          "final_two", "recent"}
     assert set(host["players"][0]) == {"id", "name", "connected", "reconnecting", "total",
                                        "in_round", "lives", "out", "spark", "defused", "holding"}

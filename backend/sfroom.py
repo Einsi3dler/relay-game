@@ -79,6 +79,22 @@ IN, GHOST, WATCHING = "in", "ghost", "watching"
 
 TYPING = "typing"           # the event type for live typing (§11)
 
+# Numbers the screens need to draw their controls, from config so the server
+# and the pages never disagree.
+LIMITS = {
+    "min_players": config.SF_MIN_PLAYERS,
+    "rounds_default": config.SF_ROUNDS_DEFAULT,
+    "rounds_max": config.SF_ROUNDS_MAX,
+    "lives_default": config.SF_LIVES,
+    "lives_min": config.SF_LIVES_MIN,
+    "lives_max": config.SF_LIVES_MAX,
+    "word_max": config.SF_WORD_MAX,
+    "typing_hz": config.SF_TYPING_HZ,
+    "bet_points": config.SF_GHOST_BET_POINTS,
+    "spark_size": config.SF_SPARK_SIZE,
+    "undo_seconds": config.SF_UNDO_SECONDS,
+}
+
 
 class WordRefused(Refused):
     """A word the rules turn down. The message is what the holder's phone
@@ -683,6 +699,7 @@ class FuseRoom:
             "players": [self._card(p) for p in self.players.values()],
             "here": sum(1 for p in self.players.values() if p.connected),
             "past": [dict(h) for h in self.history],
+            "limits": LIMITS,
         }
         if self.phase == LOBBY:
             view["min_players"] = config.SF_MIN_PLAYERS
