@@ -26,7 +26,7 @@ here.
 ## 0.1 Running a session
 
 Where things live: rules `backend/rrrules.py`, room `backend/rrroom.py`, seats
-and prompts `backend/rrroster.py`, routes `backend/rrserver.py`, screens
+and prompts the shared `backend/partyseats.py` and `backend/partybank.py`, routes `backend/rrserver.py`, screens
 `frontend/readroom*.{html,js,css}`, the deck `backend/data/readroom_deck.json`.
 
 1. Set `RELAY_READROOM_HOST_KEY` and open `/readroomhost`. Set **Rounds
@@ -372,16 +372,19 @@ RR_TICK_SECONDS = 0.5
 
 ## 14. Acceptance checklist
 
-- [ ] Each worked example in §11 is a test in `tests/test_rrrules.py`, with
+- [x] Each worked example in §11 is a test in `tests/test_rrrules.py`, with
       the exact scores, including Gus's 9.
-- [ ] Rounding is half up on exact fractions; a test pins `off` = 0.5 → 1.
-- [ ] No snapshot shows anyone's answer before the room phase, or anyone's
+- [x] Rounding is half up on exact fractions; a test pins `off` = 0.5 → 1.
+- [x] No snapshot shows anyone's answer before the room phase, or anyone's
       prediction or Double before the guesses phase, the host's included.
-- [ ] A Hide names prompt never sends a name against an answer, in any
+- [x] A Hide names prompt never sends a name against an answer, in any
       phase.
-- [ ] `m` is fixed when the host presses Open; `n` counts locks at the close.
-- [ ] Doubles: two per game, spent on lock; a void round spends none.
-- [ ] The split bar works with − and + alone, without dragging.
+- [x] `m` is fixed when the host presses Open; `n` counts locks at the close.
+- [x] Doubles: two per game, spent on lock; a void round spends none.
+- [ ] The split bar works with − and + alone, without dragging. (Built;
+      not yet tried in a real browser.)
 - [ ] Every stage reads correctly with animation off: the final frame of each
-      reveal shows every count, pin and badge.
-- [ ] The guard test: `rrroster.py` never imports the mailer.
+      reveal shows every count, pin and badge. (Built; not yet tried in a
+      real browser.)
+- [x] The guard test: nothing Read the Room imports reaches the mailer
+      (`tests/test_rrserver.py`, `tests/test_party_guards.py`).
