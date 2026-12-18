@@ -26,7 +26,7 @@ from pydantic import BaseModel
 
 from backend import (
     accounts, auth, bsserver, config, duelroom, god, mailer, preview, protocol,
-    quizgate, quizroom, rollcall, rrserver,
+    quizgate, quizroom, rollcall, rrserver, sfserver,
 )
 from backend.engine import EngineResult, RelayEngine
 from backend.models import LEADER_ONLY_EVENT_KINDS, Match
@@ -319,9 +319,11 @@ async def lifespan(app: FastAPI):
     # The party games (docs/PARTY_GAMES.md): each opens its own seat store and
     # runs one clock task, which it stops again on the way out.
     rrserver.server.startup()
+    sfserver.server.startup()
     sweeper = asyncio.create_task(_eviction_loop())
     yield
     sweeper.cancel()
+    sfserver.server.shutdown()
     rrserver.server.shutdown()
 
 
@@ -337,6 +339,7 @@ app.include_router(bsserver.router)
 
 # The party games: pages, REST and socket each, all through backend/partyserver.py.
 app.include_router(rrserver.router)        # READ THE ROOM (docs/READ_THE_ROOM.md)
+app.include_router(sfserver.router)        # SHORT FUSE (docs/SHORT_FUSE.md)
 
 if FRONTEND_DIR.exists():
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
