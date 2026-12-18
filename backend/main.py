@@ -26,7 +26,7 @@ from pydantic import BaseModel
 
 from backend import (
     accounts, auth, bsserver, config, duelroom, god, mailer, preview, protocol,
-    quizgate, quizroom, rollcall,
+    quizgate, quizroom, rollcall, rrserver,
 )
 from backend.engine import EngineResult, RelayEngine
 from backend.models import LEADER_ONLY_EVENT_KINDS, Match
@@ -316,9 +316,13 @@ async def lifespan(app: FastAPI):
         pass          # no roster on this machine, which is the normal case
     # BULLSHIT QUIZ keeps its own roster and store, for the same reason.
     bsserver.startup()
+    # The party games (docs/PARTY_GAMES.md): each opens its own seat store and
+    # runs one clock task, which it stops again on the way out.
+    rrserver.server.startup()
     sweeper = asyncio.create_task(_eviction_loop())
     yield
     sweeper.cancel()
+    rrserver.server.shutdown()
 
 
 app = FastAPI(title="The Relay", lifespan=lifespan)
@@ -330,6 +334,9 @@ app.include_router(auth.router)
 
 # BULLSHIT QUIZ: its pages, REST and socket, all in backend/bsserver.py.
 app.include_router(bsserver.router)
+
+# The party games: pages, REST and socket each, all through backend/partyserver.py.
+app.include_router(rrserver.router)        # READ THE ROOM (docs/READ_THE_ROOM.md)
 
 if FRONTEND_DIR.exists():
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")

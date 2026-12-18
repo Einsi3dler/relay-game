@@ -25,7 +25,7 @@ and its notes below are written.
 | C. Read the Room rules | 1 | `backend/rrrules.py`, `backend/data/readroom_deck.json`, `tests/test_rrrules.py` | Done |
 | D. Short Fuse words and rules | 1 | `backend/sfwords.py`, `backend/sfrules.py`, `backend/data/words/blocked.txt`, `tests/test_sfwords.py`, `tests/test_sfrules.py` | Done |
 | E. Hive Mind room, server, screens | 2 | `backend/hmroom.py`, `backend/hmserver.py`, `backend/hmroster.py` (only if needed), `frontend/hivemind*.{html,js,css}`, `tests/test_hmroom.py`, `tests/test_hmserver.py` | In progress |
-| F. Read the Room room, server, screens | 2 | `backend/rrroom.py`, `backend/rrserver.py`, `backend/rrroster.py` (only if needed), `frontend/readroom*.{html,js,css}`, `tests/test_rrroom.py`, `tests/test_rrserver.py` | In progress |
+| F. Read the Room room, server, screens | 2 | `backend/rrroom.py`, `backend/rrserver.py`, `backend/rrroster.py` (only if needed), `frontend/readroom*.{html,js,css}`, `tests/test_rrroom.py`, `tests/test_rrserver.py` | Done, wired in, played end to end |
 | G. Short Fuse room, server, screens | 2 | `backend/sfroom.py`, `backend/sfserver.py`, `backend/sfroster.py` (only if needed), `frontend/shortfuse*.{html,js,css}`, `tests/test_sfroom.py`, `tests/test_sfserver.py` | In progress |
 | Integration | 3 | `backend/main.py` (one `include_router` per game), `frontend/hub.html` and `frontend/site.css` (the cards), the full test run, the smoke run, commits | Not started |
 
@@ -299,6 +299,58 @@ moment is too late (§17); `SF_STAGE_NAMES` in §16.
 A) hold seats and player prompts for all three games, so a game needs no
 `<game>roster.py` of its own. A wave 2 lane writes one only for state that
 neither shared module covers, and says why in its notes.
+
+### Wave 2 (E, F, G)
+
+**Paused at 22:40 (Sydney) on the owner's call, so one game finishes before
+the usage allowance runs out:** E and G are paused; F (the furthest along)
+carries on. To resume a paused lane, check its files, run its tests, and
+continue its brief.
+
+- E (Hive Mind) had written `hmroom.py`, `hmserver.py`, `hivemind.html`,
+  `hivemind.js`, `hivemind-common.js` and was starting `hivemindhost.html`.
+  Still to do: the host script, `hivemind.css`, and all three test files.
+- G (Short Fuse) had written `sfroom.py`, `sfserver.py`, `tests/test_sfroom.py`
+  (one test failing), the live-typing addition to `partyserver.py` and
+  `party-common.js`, and `tests/test_partyserver_events.py`. Still to do: the
+  server and leak tests, and every screen.
+
+Started 18 December 2026, evening. All three stopped on a usage limit before
+writing any files, and were resumed at 22:31 (Sydney) from where they
+stopped. If this file still says In progress for any of them and no notes
+follow, check which of its files exist and run its tests before carrying on.
+
+### F. Read the Room room, server, screens
+
+Done 18 December 2026. Its tests: `.venv/bin/python -m pytest -q
+tests/test_rrroom.py tests/test_rrserver.py tests/test_rr_snapshot_leaks.py`,
+176 passed (285 with the rules).
+
+**Files:** `backend/rrroom.py` (`ReadRoom`), `backend/rrserver.py` (`store`,
+`bank`, `server`, `router`, `clean_prompt`), `frontend/readroom.html`,
+`readroomhost.html`, `readroom-common.js` (`window.RR`, the drawing both
+pages share), `readroom.js`, `readroomhost.js`, `readroom.css`, and the three
+test files.
+
+**Flow:** lobby → start → prompt → open (fixes `m`; too few online goes to
+`waiting`, and next retries the same prompt) → answering (lock is final; a
+closed round stays in `answering` with `clock.closed`) → reveal → room →
+guesses → next. A void round skips the guesses. Hide names is
+`hide_names` in the bank payload, ticked through the host's edit; on such a
+prompt `reveal.answers` is left out entirely, and guesses never carry an
+answer. Leak tests compare two rooms differing only in secret data, and caught
+five deliberately injected leaks.
+
+**Integration done:** `backend/main.py` imports `rrserver`, starts and stops
+`rrserver.server` in its lifespan and includes `rrserver.router`; the hub has
+the Read the Room card (green). Played end to end through the real app (a
+host and four players, two rounds, Doubles and the final ×2 included), and
+the full suite passed: 2,652 passed, 3 skipped.
+
+**For later:** `party.css` lacks a few Bullshit Quiz components Read the Room
+needed (the prompt card with sides, the rounds stepper, review tags, the host
+clock row, the on/off toggle), so `readroom.css` has `rr-` copies; lifting
+them into `party.css` would let it shrink. Not yet seen in a real browser.
 
 ## How to resume
 
